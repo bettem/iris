@@ -1,5 +1,6 @@
 package com.github.bettem.iris.domain.services;
 
+import com.github.bettem.iris.domain.exception.PasteExpiredException;
 import com.github.bettem.iris.domain.exception.PasteNotFoundException;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.model.Paste;
@@ -72,13 +73,13 @@ abstract class PasteLookupContract {
     }
 
     @Test
-    @DisplayName("throws PasteNotFoundException for an expired paste")
+    @DisplayName("throws PasteExpiredException for an expired paste")
     void throwsWhenExpired() {
         var paste = aReadablePaste().expiredFor(Duration.ofMinutes(5)).build();
         repository.with(paste);
 
         assertThatThrownBy(() -> lookup(paste.getId()))
-                .isInstanceOf(PasteNotFoundException.class);
+                .isInstanceOf(PasteExpiredException.class);
     }
 
     @Test

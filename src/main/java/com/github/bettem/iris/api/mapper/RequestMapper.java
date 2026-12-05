@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 
 @Service
@@ -27,9 +26,20 @@ public class RequestMapper {
     public Paste toPaste(CreatePasteRequest request) {
         PasteVisibility visibility;
         try {
+            if (request.getVisibility() == null) {
+                throw new BadRequestException("Paste visibility cannot be null");
+            }
             visibility = PasteVisibility.valueOf(request.getVisibility());
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Invalid paste visibility, '%s', expected one of '%s'".formatted(request.getVisibility(), PasteVisibility.values()));
+        }
+        if (request.getContent() == null) {
+            throw new BadRequestException("Content cannot be blank");
+        }
+        if (visibility == PasteVisibility.PRIVATE && request.getPassword() == null) {
+            throw new BadRequestException("Private pastes require a password");
+        } else if (visibility == PasteVisibility.PUBLIC && request.getPassword() != null) {
+            throw new BadRequestException("A public paste cannot have a password");
         }
         PasswordHash hash = null;
         if (request.getPassword() != null) {
@@ -61,7 +71,7 @@ public class RequestMapper {
         return resp;
     }
 
-    public CreatePasteResponse toCreatePasteResponse(Paste paste){
+    public CreatePasteResponse toCreatePasteResponse(Paste paste) {
         var resp = new CreatePasteResponse();
         resp.setId(paste.getId().value());
         resp.setName(paste.getName().value());

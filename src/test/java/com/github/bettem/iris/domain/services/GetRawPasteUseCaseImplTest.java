@@ -1,7 +1,7 @@
 package com.github.bettem.iris.domain.services;
 
 import com.github.bettem.iris.domain.exception.BadPasswordException;
-import com.github.bettem.iris.domain.exception.PasteNotFoundException;
+import com.github.bettem.iris.domain.exception.PasteExpiredException;
 import com.github.bettem.iris.domain.exception.PastePasswordRequiredException;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.model.Paste;
@@ -145,7 +145,7 @@ class GetRawPasteUseCaseImplTest {
             repository.with(paste);
 
             assertThatThrownBy(() -> useCase.execute(paste.getId(), Optional.of(PASSWORD)))
-                    .isInstanceOf(PasteNotFoundException.class);
+                    .isInstanceOf(PasteExpiredException.class);
         }
     }
 }
