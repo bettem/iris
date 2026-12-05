@@ -1,0 +1,26 @@
+# Versions are calculated from git history by GitVersion 7 (https://gitversion.net).
+# CI passes the result to Maven as -Drevision, so the backend jar, the CLI jar and the
+# native CLI binaries all carry the same version.
+#
+#   main        every push is released: 0.1.0, 0.1.1, 0.1.2, ... (CI tags each release vX.Y.Z)
+#   branches    pre-release versions, e.g. 0.1.3-my-feature.2 / 0.1.3-PullRequest12.1 (built and tested, not released)
+#
+# Bump more than the patch number from a commit message:
+#   minor:  "+semver: minor"  or a conventional commit  "feat: ..."
+#   major:  "+semver: major"  or  "feat!: ..." / "fix!: ..."  or  "BREAKING CHANGE" in the body
+#   none:   "+semver: none"
+workflow: GitHubFlow/v1
+calculation:
+  tag-prefix: '[vV]?'
+  next-version: 0.1.0
+  commit-message-incrementing: Enabled
+  major-version-bump-message: '[+=]semver:\s?(breaking|major)|^[a-z]+(\([^)]*\))?!:|BREAKING[ -]CHANGE'
+  minor-version-bump-message: '[+=]semver:\s?(feature|minor)|^feat(\([^)]*\))?:'
+  patch-version-bump-message: '[+=]semver:\s?(fix|patch)'
+  no-bump-message: '[+=]semver:\s?(none|skip)'
+  branches:
+    main:
+      # A plain X.Y.Z for every commit on main; the release tag makes the next commit X.Y.(Z+1).
+      mode: ContinuousDeployment
+      label: ''
+      increment: Patch

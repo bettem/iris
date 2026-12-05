@@ -1,0 +1,189 @@
+# Builds and tests everything on every push and pull request.
+# Pushes to main are also released: GitVersion picks the version, and the backend jar, the CLI jar
+# and native CLI binaries for Linux, macOS and Windows are attached to a GitHub release tagged vX.Y.Z.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags-ignore: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a run on main part-way through a release.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  JAVA_VERSION: '25'
+  MAVEN_ARGS: -B -ntp
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.gitversion.outputs.semVer }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # GitVersion needs the full history and tags
+
+      - uses: gittools/actions/gitversion/setup@v5
+        with:
+          versionSpec: '7.0.x'
+
+      - id: gitversion
+        uses: gittools/actions/gitversion/execute@v5
+
+      - run: echo "### Version ${{ steps.gitversion.outputs.semVer }}" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Backend + CLI jar
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      # Unit tests, then the end-to-end tests: the packaged CLI jar against the packaged backend jar.
+      - name: Build and test
+        run: ./mvnw verify -Drevision="$VERSION"
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp "target/iris-$VERSION.jar"     "dist/iris-server-$VERSION.jar"
+          cp "target/iris-$VERSION-cli.jar" "dist/iris-cli-$VERSION.jar"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jars
+          path: dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-reports-jars
+          path: |
+            target/surefire-reports
+            target/failsafe-reports
+
+  cli-native:
+    name: CLI ${{ matrix.platform }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Fully static (musl): runs on any x64 Linux distribution, including Alpine.
+          - platform: linux-x64
+            os: ubuntu-latest
+            static: true
+          # Linked against glibc 2.35 (Ubuntu 22.04), so it runs on that or anything newer.
+          - platform: linux-arm64
+            os: ubuntu-22.04-arm
+          - platform: macos-arm64
+            os: macos-latest
+          - platform: windows-x64
+            os: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NATIVE_IMAGE_OPTIONS: ${{ matrix.static && '--static --libc=musl' || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: graalvm-community
+          native-image-musl: ${{ matrix.static && 'true' || 'false' }}
+          cache: maven
+
+      # Builds target/iris(.exe) with native-image, then runs the end-to-end tests against the binary.
+      - name: Build and test native CLI
+        run: |
+          MVNW=./mvnw
+          if [ "$RUNNER_OS" = "Windows" ]; then MVNW=./mvnw.cmd; fi
+          "$MVNW" verify -Pcli-native -DskipUnitTests -Drevision="$VERSION"
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          NAME="iris-cli-$VERSION-${{ matrix.platform }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "dist/$NAME.zip" ./target/iris.exe
+          else
+            tar -czf "dist/$NAME.tar.gz" -C target iris
+          fi
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-reports-${{ matrix.platform }}
+          path: target/failsafe-reports
+
+  release:
+    name: Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [version, build, cli-native]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * | tee SHA256SUMS
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: dist/*
+          body: |
+            ## Downloads
+
+            | File | What |
+            | --- | --- |
+            | `iris-server-${{ env.VERSION }}.jar` | Backend. Run with Java 25: `java -jar iris-server-${{ env.VERSION }}.jar` |
+            | `iris-cli-${{ env.VERSION }}-linux-x64.tar.gz` | CLI, Linux x64 (static, any distribution incl. Alpine) |
+            | `iris-cli-${{ env.VERSION }}-linux-arm64.tar.gz` | CLI, Linux arm64 (glibc 2.35+) |
+            | `iris-cli-${{ env.VERSION }}-macos-arm64.tar.gz` | CLI, macOS Apple Silicon |
+            | `iris-cli-${{ env.VERSION }}-windows-x64.zip` | CLI, Windows x64 |
+            | `iris-cli-${{ env.VERSION }}.jar` | CLI for any other platform (e.g. Intel Macs): `java -jar iris-cli-${{ env.VERSION }}.jar` |
+            | `SHA256SUMS` | Checksums |
+
+            The CLI talks to the server in `IRIS_SERVER` (or `--server`). On macOS, clear the download
+            quarantine before first run: `xattr -d com.apple.quarantine ./iris`.
