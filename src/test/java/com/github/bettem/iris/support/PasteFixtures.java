@@ -7,19 +7,21 @@ import com.github.bettem.iris.domain.type.PasteVisibility;
 import com.github.bettem.iris.domain.util.PasswordHash;
 import com.github.bettem.iris.domain.util.PasswordHasher;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 /**
- * Shared test data: a fixed clock and a fluent builder for {@link Paste}.
+ * Shared test data: a fluent builder for {@link Paste} and a known password.
  */
 public final class PasteFixtures {
 
-    /** The "current time" for every use-case test. */
-    public static final Instant NOW = Instant.parse("2026-01-01T12:00:00Z");
-    public static final Clock FIXED_CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+    /**
+     * Reference time for fixtures. The use cases read the real clock, so this is "now" at class load,
+     * truncated to millis because the database stores epoch millis. Expiry offsets in tests are kept
+     * well clear of the test's runtime.
+     */
+    public static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 
     public static final String PASSWORD = "correct horse battery staple";
 
@@ -87,7 +89,6 @@ public final class PasteFixtures {
 
         public Builder expiresIn(Duration duration) { return expiresAt(NOW.plus(duration)); }
         public Builder expiredFor(Duration duration) { return expiresAt(NOW.minus(duration)); }
-        public Builder expiringNow() { return expiresAt(NOW); }
 
         public Paste build() {
             return new Paste(id, name, title, content, language, visibility, passwordHash, createdAt, updatedAt, expiresAt);

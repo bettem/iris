@@ -1,6 +1,7 @@
 package com.github.bettem.iris.api.mapper;
 
 import com.github.bettem.iris.api.model.CreatePasteRequest;
+import com.github.bettem.iris.api.model.CreatePasteResponse;
 import com.github.bettem.iris.api.model.PasteResponse;
 import com.github.bettem.iris.domain.exception.BadRequestException;
 import com.github.bettem.iris.domain.id.PasteId;
@@ -23,7 +24,7 @@ public class RequestMapper {
 
     private final PasswordHasher hasher;
 
-    public Paste map(CreatePasteRequest request) {
+    public Paste toPaste(CreatePasteRequest request) {
         PasteVisibility visibility;
         try {
             visibility = PasteVisibility.valueOf(request.getVisibility());
@@ -44,10 +45,10 @@ public class RequestMapper {
         return new Paste(PasteId.generate(), PasteName.generate(), request.getTitle(), request.getContent(), request.getLanguage(), visibility, hash, Instant.now(), Instant.now(), expiresAt);
     }
 
-    public PasteResponse map(Paste paste) {
+    public PasteResponse toPasteResponse(Paste paste) {
         var resp = new PasteResponse();
         resp.setId(paste.getId().value());
-        resp.setName(paste.getName());
+        resp.setName(paste.getName().value());
         resp.setTitle(paste.getTitle());
         resp.setContent(paste.getContent());
         resp.setLanguage(paste.getLanguage());
@@ -60,4 +61,16 @@ public class RequestMapper {
         return resp;
     }
 
+    public CreatePasteResponse toCreatePasteResponse(Paste paste){
+        var resp = new CreatePasteResponse();
+        resp.setId(paste.getId().value());
+        resp.setName(paste.getName().value());
+        resp.setUrl("Hmmm todo");
+        resp.setCreatedAt(paste.getCreatedAt().atZone(ZoneId.systemDefault()));
+        resp.setUpdatedAt(paste.getUpdatedAt().atZone(ZoneId.systemDefault()));
+        if (paste.getExpiresAt() != null) {
+            resp.setExpiresAt(paste.getExpiresAt().atZone(ZoneId.systemDefault()));
+        }
+        return resp;
+    }
 }

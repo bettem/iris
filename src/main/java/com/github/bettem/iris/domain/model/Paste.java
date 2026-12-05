@@ -13,7 +13,7 @@ import java.util.Objects;
 public class Paste {
 
     private final PasteId id;
-    private final String name;
+    private final PasteName name;
     private final String title;
     private final String content;
     private final String language;

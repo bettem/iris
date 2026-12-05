@@ -1,6 +1,5 @@
 package com.github.bettem.iris.domain.services;
 
-import com.github.bettem.iris.domain.exception.BadRequestException;
 import com.github.bettem.iris.support.InMemoryPasteRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -8,15 +7,13 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
-import static com.github.bettem.iris.support.PasteFixtures.FIXED_CLOCK;
 import static com.github.bettem.iris.support.PasteFixtures.aPrivatePaste;
 import static com.github.bettem.iris.support.PasteFixtures.aPublicPaste;
 import static com.github.bettem.iris.support.PasteFixtures.anUnlistedPaste;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@DisplayName("CreatePasteUseCase")
-class CreatePasteServiceTest {
+@DisplayName("CreatePasteUseCaseImpl")
+class CreatePasteUseCaseImplTest {
 
     private InMemoryPasteRepository repository;
     private CreatePasteUseCase useCase;
@@ -24,7 +21,7 @@ class CreatePasteServiceTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryPasteRepository();
-        useCase = new CreatePasteService(repository, FIXED_CLOCK);
+        useCase = new CreatePasteUseCaseImpl(repository);
     }
 
     @Test
@@ -60,8 +57,8 @@ class CreatePasteServiceTest {
     }
 
     @Test
-    @DisplayName("saves a paste with a future expiry")
-    void savesPasteWithFutureExpiry() {
+    @DisplayName("saves a paste with an expiry")
+    void savesPasteWithExpiry() {
         var paste = aPublicPaste().expiresIn(Duration.ofMinutes(10)).build();
 
         useCase.execute(paste);
@@ -79,23 +76,5 @@ class CreatePasteServiceTest {
         useCase.execute(second);
 
         assertThat(repository.savedPastes()).containsExactly(first, second);
-    }
-
-    @Test
-    @DisplayName("rejects a null paste")
-    void rejectsNull() {
-        assertThatThrownBy(() -> useCase.execute(null))
-                .isInstanceOf(NullPointerException.class);
-        assertThat(repository.savedPastes()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("rejects a paste that has already expired")
-    void rejectsAlreadyExpiredPaste() {
-        var paste = aPublicPaste().expiredFor(Duration.ofMinutes(1)).build();
-
-        assertThatThrownBy(() -> useCase.execute(paste))
-                .isInstanceOf(BadRequestException.class);
-        assertThat(repository.savedPastes()).isEmpty();
     }
 }

@@ -1,0 +1,63 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-pastes
+      author: iris
+      changes:
+        - createTable:
+            tableName: pastes
+            columns:
+              - column:
+                  name: id
+                  type: varchar(36)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(255)
+              - column:
+                  name: content
+                  type: clob
+                  constraints:
+                    nullable: false
+              - column:
+                  name: language
+                  type: varchar(64)
+              - column:
+                  name: visibility
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: password_hash
+                  type: varchar(100)
+              - column:
+                  name: created_at
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: bigint
+        - createIndex:
+            tableName: pastes
+            indexName: idx_pastes_name
+            columns:
+              - column:
+                  name: name
+        - createIndex:
+            tableName: pastes
+            indexName: idx_pastes_expires_at
+            columns:
+              - column:
+                  name: expires_at

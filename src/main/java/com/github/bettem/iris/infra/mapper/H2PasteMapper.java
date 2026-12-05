@@ -1,6 +1,7 @@
 package com.github.bettem.iris.infra.mapper;
 
 import com.github.bettem.iris.domain.id.PasteId;
+import com.github.bettem.iris.domain.id.PasteName;
 import com.github.bettem.iris.domain.model.Paste;
 import com.github.bettem.iris.domain.type.PasteVisibility;
 import com.github.bettem.iris.domain.util.PasswordHash;
@@ -15,7 +16,7 @@ public class H2PasteMapper implements PasteMapper<H2PasteEntity> {
     public H2PasteEntity toEntity(Paste paste) {
         return new H2PasteEntity(
                 paste.getId().value(),
-                paste.getName(),
+                paste.getName().value(),
                 paste.getTitle(),
                 paste.getContent(),
                 paste.getLanguage(),
@@ -36,7 +37,7 @@ public class H2PasteMapper implements PasteMapper<H2PasteEntity> {
     public Paste toDomain(H2PasteEntity entity) {
         return new Paste(
                 new PasteId(entity.id()),
-                entity.name(),
+                new PasteName(entity.name()),
                 entity.title(),
                 entity.content(),
                 entity.language(),

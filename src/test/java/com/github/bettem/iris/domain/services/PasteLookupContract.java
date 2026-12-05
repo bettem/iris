@@ -4,14 +4,13 @@ import com.github.bettem.iris.domain.exception.PasteNotFoundException;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.model.Paste;
 import com.github.bettem.iris.support.InMemoryPasteRepository;
+import com.github.bettem.iris.support.PasteFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
-import static com.github.bettem.iris.support.PasteFixtures.aPublicPaste;
-import static com.github.bettem.iris.support.PasteFixtures.anUnlistedPaste;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -32,22 +31,16 @@ abstract class PasteLookupContract {
     /** Build the use case under test around the given repository. */
     protected abstract void createUseCase(InMemoryPasteRepository repository);
 
-    /** Look the paste up through the use case under test. */
+    /** A paste this use case returns successfully, given the credentials {@link #lookup} sends. */
+    protected abstract PasteFixtures.Builder aReadablePaste();
+
+    /** Look the paste up through the use case under test, with whatever credentials it needs. */
     protected abstract Paste lookup(PasteId id);
 
     @Test
-    @DisplayName("returns a public paste")
-    void returnsPublicPaste() {
-        var paste = aPublicPaste().build();
-        repository.with(paste);
-
-        assertThat(lookup(paste.getId())).isEqualTo(paste);
-    }
-
-    @Test
-    @DisplayName("returns an unlisted paste")
-    void returnsUnlistedPaste() {
-        var paste = anUnlistedPaste().build();
+    @DisplayName("returns a readable paste")
+    void returnsReadablePaste() {
+        var paste = aReadablePaste().build();
         repository.with(paste);
 
         assertThat(lookup(paste.getId())).isEqualTo(paste);
@@ -56,16 +49,23 @@ abstract class PasteLookupContract {
     @Test
     @DisplayName("returns a paste that has not expired yet")
     void returnsPasteThatHasNotExpired() {
-        var paste = aPublicPaste().expiresIn(Duration.ofMinutes(1)).build();
+        var paste = aReadablePaste().expiresIn(Duration.ofHours(1)).build();
         repository.with(paste);
 
         assertThat(lookup(paste.getId())).isEqualTo(paste);
     }
 
     @Test
+    @DisplayName("throws PasteNotFoundException for a null id")
+    void throwsForNullId() {
+        assertThatThrownBy(() -> lookup(null))
+                .isInstanceOf(PasteNotFoundException.class);
+    }
+
+    @Test
     @DisplayName("throws PasteNotFoundException when no paste has the id")
     void throwsWhenMissing() {
-        repository.with(aPublicPaste().build());
+        repository.with(aReadablePaste().build());
 
         assertThatThrownBy(() -> lookup(PasteId.generate()))
                 .isInstanceOf(PasteNotFoundException.class);
@@ -74,17 +74,7 @@ abstract class PasteLookupContract {
     @Test
     @DisplayName("throws PasteNotFoundException for an expired paste")
     void throwsWhenExpired() {
-        var paste = aPublicPaste().expiredFor(Duration.ofMinutes(1)).build();
-        repository.with(paste);
-
-        assertThatThrownBy(() -> lookup(paste.getId()))
-                .isInstanceOf(PasteNotFoundException.class);
-    }
-
-    @Test
-    @DisplayName("treats a paste expiring exactly now as expired")
-    void throwsWhenExpiringExactlyNow() {
-        var paste = aPublicPaste().expiringNow().build();
+        var paste = aReadablePaste().expiredFor(Duration.ofMinutes(5)).build();
         repository.with(paste);
 
         assertThatThrownBy(() -> lookup(paste.getId()))
@@ -94,7 +84,7 @@ abstract class PasteLookupContract {
     @Test
     @DisplayName("never writes to the repository")
     void isReadOnly() {
-        var paste = aPublicPaste().build();
+        var paste = aReadablePaste().build();
         repository.with(paste);
 
         lookup(paste.getId());

@@ -1,6 +1,7 @@
 package com.github.bettem.iris.infra.mapper;
 
 import com.github.bettem.iris.domain.id.PasteId;
+import com.github.bettem.iris.domain.id.PasteName;
 import com.github.bettem.iris.domain.model.Paste;
 import com.github.bettem.iris.domain.type.PasteVisibility;
 import com.github.bettem.iris.domain.util.PasswordHash;
@@ -15,7 +16,7 @@ public class SqlitePasteMapper implements PasteMapper<SqlitePasteEntity> {
     public SqlitePasteEntity toEntity(Paste paste) {
         return new SqlitePasteEntity(
                 paste.getId().value(),
-                paste.getName(),
+                paste.getName().value(),
                 paste.getTitle(),
                 paste.getContent(),
                 paste.getLanguage(),
@@ -36,7 +37,7 @@ public class SqlitePasteMapper implements PasteMapper<SqlitePasteEntity> {
     public Paste toDomain(SqlitePasteEntity entity) {
         return new Paste(
                 new PasteId(entity.id()),
-                entity.name(),
+                new PasteName(entity.name()),
                 entity.title(),
                 entity.content(),
                 entity.language(),

@@ -4,23 +4,29 @@ import com.github.bettem.iris.domain.exception.PastePasswordRequiredException;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.model.Paste;
 import com.github.bettem.iris.support.InMemoryPasteRepository;
+import com.github.bettem.iris.support.PasteFixtures;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static com.github.bettem.iris.support.PasteFixtures.FIXED_CLOCK;
 import static com.github.bettem.iris.support.PasteFixtures.aPrivatePaste;
 import static com.github.bettem.iris.support.PasteFixtures.aPublicPaste;
+import static com.github.bettem.iris.support.PasteFixtures.anUnlistedPaste;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@DisplayName("GetRawPasteUseCase")
-class GetRawPasteServiceTest extends PasteLookupContract {
+@DisplayName("GetPasteUseCaseImpl")
+class GetPasteUseCaseImplTest extends PasteLookupContract {
 
-    private GetRawPasteUseCase useCase;
+    private GetPasteUseCase useCase;
 
     @Override
     protected void createUseCase(InMemoryPasteRepository repository) {
-        useCase = new GetRawPasteService(repository, FIXED_CLOCK);
+        useCase = new GetPasteUseCaseImpl(repository);
+    }
+
+    @Override
+    protected PasteFixtures.Builder aReadablePaste() {
+        return aPublicPaste();
     }
 
     @Override
@@ -29,13 +35,12 @@ class GetRawPasteServiceTest extends PasteLookupContract {
     }
 
     @Test
-    @DisplayName("returns the content untouched")
-    void returnsContentVerbatim() {
-        var content = "  line one\n\tline two  \r\n<script>&amp;</script>\n";
-        var paste = aPublicPaste().content(content).build();
+    @DisplayName("returns an unlisted paste")
+    void returnsUnlistedPaste() {
+        var paste = anUnlistedPaste().build();
         repository.with(paste);
 
-        assertThat(useCase.execute(paste.getId()).getContent()).isEqualTo(content);
+        assertThat(useCase.execute(paste.getId())).isEqualTo(paste);
     }
 
     @Test
