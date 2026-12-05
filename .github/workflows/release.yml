@@ -1,0 +1,121 @@
+# Creates a GitHub release for a vX.Y.Z tag, with the backend jar, the CLI jar, native CLI
+# binaries for Linux, macOS and Windows, and SHA256SUMS.
+#
+# Runs when:
+#   - CI tags a push to main (ci.yml calls this with the artifacts it already built), or
+#   - someone pushes a tag by hand, e.g. `git tag v1.0.0 && git push origin v1.0.0`
+#     (everything is rebuilt and tested from the tag), or
+#   - it is started manually from the Actions tab for an existing tag.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, e.g. v1.2.3
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      use-run-artifacts:
+        description: Publish artifacts already built in the calling run instead of rebuilding
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Resolve tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - id: resolve
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$TAG' is not a release tag like v1.2.3"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build
+    needs: resolve
+    if: ${{ !inputs.use-run-artifacts }}
+    uses: ./.github/workflows/build-artifacts.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+      ref: refs/tags/${{ needs.resolve.outputs.tag }}
+
+  publish:
+    name: Publish ${{ needs.resolve.outputs.tag }}
+    needs: [resolve, build]
+    # Runs after a fresh build, or straight away when reusing the calling run's artifacts.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || (inputs.use-run-artifacts && needs.build.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.resolve.outputs.tag }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Check and checksum
+        working-directory: dist
+        run: |
+          expected=(
+            "iris-server-$VERSION.jar"
+            "iris-cli-$VERSION.jar"
+            "iris-cli-$VERSION-linux-x64.tar.xz"
+            "iris-cli-$VERSION-linux-arm64.tar.xz"
+            "iris-cli-$VERSION-macos-arm64.tar.xz"
+            "iris-cli-$VERSION-windows-x64.zip"
+          )
+          for f in "${expected[@]}"; do
+            [ -f "$f" ] || { echo "::error::Missing release asset $f"; ls -l; exit 1; }
+          done
+          sha256sum "${expected[@]}" | tee SHA256SUMS
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.TAG }}
+          prerelease: ${{ contains(env.VERSION, '-') }}
+          generate_release_notes: true
+          files: dist/*
+          body: |
+            ## Downloads
+
+            | File | What |
+            | --- | --- |
+            | `iris-server-${{ env.VERSION }}.jar` | Backend. Run with Java 25: `java -jar iris-server-${{ env.VERSION }}.jar` |
+            | `iris-cli-${{ env.VERSION }}-linux-x64.tar.xz` | CLI, Linux x64 (static, any distribution incl. Alpine) |
+            | `iris-cli-${{ env.VERSION }}-linux-arm64.tar.xz` | CLI, Linux arm64 (glibc 2.35+) |
+            | `iris-cli-${{ env.VERSION }}-macos-arm64.tar.xz` | CLI, macOS Apple Silicon |
+            | `iris-cli-${{ env.VERSION }}-windows-x64.zip` | CLI, Windows x64 |
+            | `iris-cli-${{ env.VERSION }}.jar` | CLI for any other platform (e.g. Intel Macs): `java -jar iris-cli-${{ env.VERSION }}.jar` |
+            | `SHA256SUMS` | Checksums |
+
+            Unpack with `tar -xf iris-cli-*.tar.xz` (or unzip on Windows); the CLI is the single `iris` binary inside.
+            It talks to the server in `IRIS_SERVER` (or `--server`). On macOS, clear the download
+            quarantine before first run: `xattr -d com.apple.quarantine ./iris`.

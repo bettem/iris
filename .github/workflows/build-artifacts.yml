@@ -1,0 +1,140 @@
+# Reusable: builds and tests the backend jar, the CLI jar and the native CLI binaries for one version,
+# and uploads them as workflow artifacts. Used by ci.yml (every push/PR) and release.yml (tags).
+name: Build artifacts
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to stamp into every artifact (passed to Maven as -Drevision)
+        required: true
+        type: string
+      ref:
+        description: Git ref to build (defaults to the commit that triggered the run)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '25'
+  MAVEN_ARGS: -B -ntp
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  jars:
+    name: Backend + CLI jar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      # Unit tests, then the end-to-end tests: the packaged CLI jar against the packaged backend jar.
+      - name: Build and test
+        run: ./mvnw verify -Drevision="$VERSION"
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp "target/iris-$VERSION.jar"     "dist/iris-server-$VERSION.jar"
+          cp "target/iris-$VERSION-cli.jar" "dist/iris-cli-$VERSION.jar"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jars
+          path: dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-reports-jars
+          path: |
+            target/surefire-reports
+            target/failsafe-reports
+
+  cli-native:
+    name: CLI ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Fully static (musl): runs on any x64 Linux distribution, including Alpine.
+          - platform: linux-x64
+            os: ubuntu-latest
+            static: true
+          # Linked against glibc 2.35 (Ubuntu 22.04), so it runs on that or anything newer.
+          - platform: linux-arm64
+            os: ubuntu-22.04-arm
+          - platform: macos-arm64
+            os: macos-latest
+          - platform: windows-x64
+            os: windows-latest
+    env:
+      NATIVE_IMAGE_OPTIONS: ${{ matrix.static && '--static --libc=musl' || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: graalvm-community
+          native-image-musl: ${{ matrix.static && 'true' || 'false' }}
+          cache: maven
+
+      # Builds target/iris(.exe) with native-image, then runs the end-to-end tests against the binary.
+      - name: Build and test native CLI
+        run: |
+          MVNW=./mvnw
+          if [ "$RUNNER_OS" = "Windows" ]; then MVNW=./mvnw.cmd; fi
+          "$MVNW" verify -Pcli-native -DskipUnitTests -Drevision="$VERSION"
+
+      # xz compresses native binaries far better than gzip; Windows gets a maximum-compression zip.
+      - name: Package
+        run: |
+          mkdir -p dist
+          NAME="iris-cli-$VERSION-${{ matrix.platform }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            BINARY=target/iris.exe
+            7z a -tzip -mx=9 "dist/$NAME.zip" "./$BINARY"
+            ARCHIVE="dist/$NAME.zip"
+          else
+            BINARY=target/iris
+            XZ_OPT=-9e tar -cJf "dist/$NAME.tar.xz" -C target iris
+            ARCHIVE="dist/$NAME.tar.xz"
+          fi
+          mb() { awk -v b="$(wc -c < "$1")" 'BEGIN { printf "%.1f MB", b / 1048576 }'; }
+          {
+            echo "### CLI ${{ matrix.platform }}"
+            echo "| | Size |"
+            echo "| --- | --- |"
+            echo "| Binary | $(mb "$BINARY") |"
+            echo "| Archive | $(mb "$ARCHIVE") |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-reports-${{ matrix.platform }}
+          path: target/failsafe-reports

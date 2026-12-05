@@ -1,0 +1,89 @@
+# Every push and pull request: work out the version, then build and test everything.
+# Pushes to main that pass are tagged vX.Y.Z automatically and released (see release.yml).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a run on main part-way through tagging and releasing.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.gitversion.outputs.semVer }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # GitVersion needs the full history and tags
+
+      - uses: gittools/actions/gitversion/setup@v5
+        with:
+          versionSpec: '7.0.x'
+
+      - id: gitversion
+        uses: gittools/actions/gitversion/execute@v5
+
+      - run: echo "### Version ${{ steps.gitversion.outputs.semVer }}" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build
+    needs: version
+    uses: ./.github/workflows/build-artifacts.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  tag:
+    name: Tag v${{ needs.version.outputs.version }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: tag
+        name: Create and push tag
+        env:
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          git fetch --tags --force --quiet
+          if existing=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}"); then
+            # A re-run of this workflow: fine if the tag already marks this commit.
+            if [ "$existing" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag $TAG already exists on $existing, not $GITHUB_SHA"
+              exit 1
+            fi
+            echo "Tag $TAG already points at $GITHUB_SHA"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Release $TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  # Tags pushed with GITHUB_TOKEN do not trigger other workflows, so call the release directly.
+  # It publishes the artifacts this run already built and tested.
+  release:
+    name: Release
+    needs: tag
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+      use-run-artifacts: true
+    permissions:
+      contents: write
