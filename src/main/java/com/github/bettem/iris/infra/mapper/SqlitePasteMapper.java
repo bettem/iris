@@ -1,0 +1,54 @@
+package com.github.bettem.iris.infra.mapper;
+
+import com.github.bettem.iris.domain.id.PasteId;
+import com.github.bettem.iris.domain.model.Paste;
+import com.github.bettem.iris.domain.type.PasteVisibility;
+import com.github.bettem.iris.domain.util.PasswordHash;
+import com.github.bettem.iris.infra.persistence.SqlitePasteEntity;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+
+@Component
+public class SqlitePasteMapper implements PasteMapper<SqlitePasteEntity> {
+
+    public SqlitePasteEntity toEntity(Paste paste) {
+        return new SqlitePasteEntity(
+                paste.getId().value(),
+                paste.getName(),
+                paste.getTitle(),
+                paste.getContent(),
+                paste.getLanguage(),
+                paste.getVisibility().name(),
+                paste.getPasswordHash() == null
+                        ? null
+                        : paste.getPasswordHash().value(),
+                paste.getCreatedAt().toEpochMilli(),
+                paste.getUpdatedAt() == null
+                        ? null
+                        : paste.getUpdatedAt().toEpochMilli(),
+                paste.getExpiresAt() == null
+                        ? null
+                        : paste.getExpiresAt().toEpochMilli()
+        );
+    }
+
+    public Paste toDomain(SqlitePasteEntity entity) {
+        return new Paste(
+                new PasteId(entity.id()),
+                entity.name(),
+                entity.title(),
+                entity.content(),
+                entity.language(),
+                PasteVisibility.valueOf(entity.visibility()),
+                entity.passwordHash() == null
+                        ? null
+                        : new PasswordHash(entity.passwordHash()),
+                Instant.ofEpochMilli(entity.createdAt()),
+                Instant.ofEpochMilli(entity.updatedAt()),
+                entity.expiresAt() == null
+                        ? null
+                        : Instant.ofEpochMilli(entity.expiresAt())
+        );
+    }
+}
