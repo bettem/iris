@@ -149,3 +149,4 @@ buildNumber.properties
 ### Iris ###
 # Local database files
 data/
+/bin/
