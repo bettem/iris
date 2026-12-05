@@ -16,8 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Behaviour shared by every use case that looks a paste up by id
- * ({@link GetPasteUseCase}, {@link GetRawPasteUseCase}, {@link UnlockPasteUseCase}).
+ * Behaviour shared by every way of looking a paste up by id. {@link GetPasteUseCaseImplTest} runs it
+ * once without a password (public paste) and once with the correct password (private paste).
  */
 abstract class PasteLookupContract {
 

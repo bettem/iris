@@ -3,20 +3,20 @@ package com.github.bettem.iris.api.controller;
 import com.github.bettem.iris.api.mapper.RequestMapper;
 import com.github.bettem.iris.domain.exception.BadPasswordException;
 import com.github.bettem.iris.domain.exception.BadRequestException;
+import com.github.bettem.iris.domain.exception.PasteExpiredException;
 import com.github.bettem.iris.domain.exception.PasteNotFoundException;
 import com.github.bettem.iris.domain.exception.PastePasswordRequiredException;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.model.Paste;
 import com.github.bettem.iris.domain.services.CreatePasteUseCase;
 import com.github.bettem.iris.domain.services.GetPasteUseCase;
-import com.github.bettem.iris.domain.services.GetRawPasteUseCase;
-import com.github.bettem.iris.domain.services.UnlockPasteUseCase;
 import com.github.bettem.iris.domain.type.PasteVisibility;
 import com.github.bettem.iris.domain.util.PasswordHasher;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static com.github.bettem.iris.support.PasteFixtures.PASSWORD;
 import static com.github.bettem.iris.support.PasteFixtures.aPrivatePaste;
@@ -38,10 +39,7 @@ import static com.github.bettem.iris.support.PasteFixtures.aPublicPaste;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -73,10 +71,6 @@ class PasteControllerTest {
     private CreatePasteUseCase createPaste;
     @MockitoBean
     private GetPasteUseCase getPaste;
-    @MockitoBean
-    private GetRawPasteUseCase getRawPaste;
-    @MockitoBean
-    private UnlockPasteUseCase unlockPaste;
 
     private ResultActions postJson(String path, String json) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
@@ -253,7 +247,7 @@ class PasteControllerTest {
         @DisplayName("returns the paste as JSON")
         void returnsPaste() throws Exception {
             var paste = aPublicPaste().title("Greeting").content("hi").language("text").expiresIn(Duration.ofHours(1)).build();
-            when(getPaste.execute(paste.getId())).thenReturn(paste);
+            when(getPaste.execute(paste.getId(), Optional.empty())).thenReturn(paste);
 
             mvc.perform(get(BASE + "/{id}", paste.getId().value()))
                     .andExpect(status().isOk())
@@ -270,109 +264,17 @@ class PasteControllerTest {
         }
 
         @Test
-        @DisplayName("passes the path id to the use case")
-        void passesId() throws Exception {
-            var paste = aPublicPaste().build();
-            when(getPaste.execute(paste.getId())).thenReturn(paste);
-
-            mvc.perform(get(BASE + "/{id}", paste.getId().value())).andExpect(status().isOk());
-
-            verify(getPaste).execute(new PasteId(paste.getId().value()));
-        }
-
-        @Test
-        @DisplayName("never exposes the password hash")
-        void hidesPasswordHash() throws Exception {
-            var paste = aPrivatePaste().build();
-            when(getPaste.execute(paste.getId())).thenReturn(paste);
-
-            mvc.perform(get(BASE + "/{id}", paste.getId().value()))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.passwordHash").doesNotExist())
-                    .andExpect(jsonPath("$.password").doesNotExist());
-        }
-
-        @Test
-        @DisplayName("returns 404 when the paste is not found")
-        void notFound() throws Exception {
-            when(getPaste.execute(any())).thenThrow(new PasteNotFoundException("nope"));
-
-            mvc.perform(get(BASE + "/{id}", "missing"))
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
-        @DisplayName("returns 401 when the paste needs a password")
-        void passwordRequired() throws Exception {
-            when(getPaste.execute(any())).thenThrow(new PastePasswordRequiredException("locked"));
-
-            mvc.perform(get(BASE + "/{id}", "locked"))
-                    .andExpect(status().isUnauthorized());
-        }
-    }
-
-    @Nested
-    @DisplayName("POST /api/pastes/{id}/unlock")
-    class Unlock {
-
-        @Test
-        @DisplayName("returns the paste when the use case unlocks it")
-        void unlocks() throws Exception {
+        @DisplayName("returns a private paste unlocked by the password header, without its hash")
+        void returnsPrivatePaste() throws Exception {
             var paste = aPrivatePaste().content("the secret").build();
-            when(unlockPaste.execute(paste.getId(), PASSWORD)).thenReturn(paste);
+            when(getPaste.execute(paste.getId(), Optional.of(PASSWORD))).thenReturn(paste);
 
-            postJson(BASE + "/" + paste.getId().value() + "/unlock", """
-                    {"password":"%s"}
-                    """.formatted(PASSWORD))
+            mvc.perform(get(BASE + "/{id}", paste.getId().value()).header(PasteController.PASSWORD_HEADER, PASSWORD))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.id").value(paste.getId().value()))
                     .andExpect(jsonPath("$.content").value("the secret"))
                     .andExpect(jsonPath("$.visibility").value("PRIVATE"))
-                    .andExpect(jsonPath("$.passwordHash").doesNotExist());
-
-            verify(unlockPaste).execute(paste.getId(), PASSWORD);
-        }
-
-        @Test
-        @DisplayName("passes a missing password through as null and returns 401")
-        void missingPassword() throws Exception {
-            when(unlockPaste.execute(any(), isNull())).thenThrow(new PastePasswordRequiredException("locked"));
-
-            postJson(BASE + "/abc/unlock", "{}")
-                    .andExpect(status().isUnauthorized());
-
-            verify(unlockPaste).execute(new PasteId("abc"), null);
-        }
-
-        @Test
-        @DisplayName("returns 403 for a wrong password")
-        void wrongPassword() throws Exception {
-            when(unlockPaste.execute(any(), anyString())).thenThrow(new BadPasswordException("wrong"));
-
-            postJson(BASE + "/abc/unlock", """
-                    {"password":"wrong"}
-                    """)
-                    .andExpect(status().isForbidden());
-        }
-
-        @Test
-        @DisplayName("returns 404 when the paste is not found")
-        void notFound() throws Exception {
-            when(unlockPaste.execute(any(), any())).thenThrow(new PasteNotFoundException("nope"));
-
-            postJson(BASE + "/missing/unlock", """
-                    {"password":"pw"}
-                    """)
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
-        @DisplayName("returns 400 when there is no body")
-        void noBody() throws Exception {
-            mvc.perform(post(BASE + "/abc/unlock").contentType(MediaType.APPLICATION_JSON))
-                    .andExpect(status().isBadRequest());
-
-            verify(unlockPaste, never()).execute(any(), any());
+                    .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                    .andExpect(jsonPath("$.password").doesNotExist());
         }
     }
 
@@ -381,49 +283,15 @@ class PasteControllerTest {
     class Raw {
 
         @Test
-        @DisplayName("returns a public paste's content as plain text with no request body")
-        void returnsRawContentWithoutBody() throws Exception {
+        @DisplayName("returns the content as plain text")
+        void returnsRawContent() throws Exception {
             var paste = aPublicPaste().content("line 1\nline 2\n").build();
-            when(getRawPaste.execute(paste.getId(), Optional.empty())).thenReturn(paste);
+            when(getPaste.execute(paste.getId(), Optional.empty())).thenReturn(paste);
 
             mvc.perform(get(BASE + "/{id}/raw", paste.getId().value()))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
                     .andExpect(content().string("line 1\nline 2\n"));
-
-            verify(getRawPaste).execute(paste.getId(), Optional.empty());
-            verifyNoInteractions(getPaste);
-        }
-
-        @Test
-        @DisplayName("passes a supplied password to the use case")
-        void passesPassword() throws Exception {
-            var paste = aPrivatePaste().content("secret").build();
-            when(getRawPaste.execute(paste.getId(), Optional.of(PASSWORD))).thenReturn(paste);
-
-            mvc.perform(get(BASE + "/{id}/raw", paste.getId().value())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"password":"%s"}
-                                    """.formatted(PASSWORD)))
-                    .andExpect(status().isOk())
-                    .andExpect(content().string("secret"));
-
-            verify(getRawPaste).execute(paste.getId(), Optional.of(PASSWORD));
-        }
-
-        @Test
-        @DisplayName("treats a body without a password as Optional.empty(), never null")
-        void bodyWithoutPassword() throws Exception {
-            var paste = aPublicPaste().build();
-            when(getRawPaste.execute(paste.getId(), Optional.empty())).thenReturn(paste);
-
-            mvc.perform(get(BASE + "/{id}/raw", paste.getId().value())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{}"))
-                    .andExpect(status().isOk());
-
-            verify(getRawPaste).execute(paste.getId(), Optional.empty());
         }
 
         @Test
@@ -431,7 +299,7 @@ class PasteControllerTest {
         void returnsUtf8() throws Exception {
             var text = "héllo — 世界 🚀";
             var paste = aPublicPaste().content(text).build();
-            when(getRawPaste.execute(paste.getId(), Optional.empty())).thenReturn(paste);
+            when(getPaste.execute(paste.getId(), Optional.empty())).thenReturn(paste);
 
             var bytes = mvc.perform(get(BASE + "/{id}/raw", paste.getId().value()))
                     .andExpect(status().isOk())
@@ -439,35 +307,88 @@ class PasteControllerTest {
 
             assertThat(new String(bytes, StandardCharsets.UTF_8)).isEqualTo(text);
         }
+    }
 
-        @Test
+    /** The password header and error mapping behave the same on the JSON and raw endpoints. */
+    @Nested
+    @DisplayName("GET /api/pastes/{id} and /{id}/raw")
+    class BothEndpoints {
+
+        private static final String ID = "abc";
+
+        static Stream<String> paths() {
+            return Stream.of(BASE + "/{id}", BASE + "/{id}/raw");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("paths")
+        @DisplayName("passes no password when the header is absent")
+        void noHeader(String path) throws Exception {
+            when(getPaste.execute(any(), any())).thenReturn(aPublicPaste().build());
+
+            mvc.perform(get(path, ID)).andExpect(status().isOk());
+
+            verify(getPaste).execute(new PasteId(ID), Optional.empty());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("paths")
+        @DisplayName("passes the password from the header")
+        void passesHeader(String path) throws Exception {
+            when(getPaste.execute(any(), any())).thenReturn(aPrivatePaste().build());
+
+            mvc.perform(get(path, ID).header(PasteController.PASSWORD_HEADER, PASSWORD))
+                    .andExpect(status().isOk());
+
+            verify(getPaste).execute(new PasteId(ID), Optional.of(PASSWORD));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("paths")
+        @DisplayName("treats an empty header as no password")
+        void emptyHeader(String path) throws Exception {
+            when(getPaste.execute(any(), any())).thenReturn(aPublicPaste().build());
+
+            mvc.perform(get(path, ID).header(PasteController.PASSWORD_HEADER, ""))
+                    .andExpect(status().isOk());
+
+            verify(getPaste).execute(new PasteId(ID), Optional.empty());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("paths")
         @DisplayName("returns 404 when the paste is not found")
-        void notFound() throws Exception {
-            when(getRawPaste.execute(any(), any())).thenThrow(new PasteNotFoundException("nope"));
+        void notFound(String path) throws Exception {
+            when(getPaste.execute(any(), any())).thenThrow(new PasteNotFoundException("nope"));
 
-            mvc.perform(get(BASE + "/{id}/raw", "missing"))
-                    .andExpect(status().isNotFound());
+            mvc.perform(get(path, ID)).andExpect(status().isNotFound());
         }
 
-        @Test
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("paths")
+        @DisplayName("returns 410 when the paste has expired")
+        void expired(String path) throws Exception {
+            when(getPaste.execute(any(), any())).thenThrow(new PasteExpiredException("gone"));
+
+            mvc.perform(get(path, ID)).andExpect(status().isGone());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("paths")
         @DisplayName("returns 401 when the paste needs a password")
-        void passwordRequired() throws Exception {
-            when(getRawPaste.execute(any(), any())).thenThrow(new PastePasswordRequiredException("locked"));
+        void passwordRequired(String path) throws Exception {
+            when(getPaste.execute(any(), any())).thenThrow(new PastePasswordRequiredException("locked"));
 
-            mvc.perform(get(BASE + "/{id}/raw", "locked"))
-                    .andExpect(status().isUnauthorized());
+            mvc.perform(get(path, ID)).andExpect(status().isUnauthorized());
         }
 
-        @Test
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("paths")
         @DisplayName("returns 403 for a wrong password")
-        void wrongPassword() throws Exception {
-            when(getRawPaste.execute(any(), any())).thenThrow(new BadPasswordException("wrong"));
+        void wrongPassword(String path) throws Exception {
+            when(getPaste.execute(any(), any())).thenThrow(new BadPasswordException("wrong"));
 
-            mvc.perform(get(BASE + "/{id}/raw", "locked")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"password":"wrong"}
-                                    """))
+            mvc.perform(get(path, ID).header(PasteController.PASSWORD_HEADER, "wrong"))
                     .andExpect(status().isForbidden());
         }
     }

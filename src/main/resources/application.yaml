@@ -28,3 +28,6 @@ app:
         # For a throwaway database: IRIS_DB_URL=jdbc:h2:mem:iris;DB_CLOSE_DELAY=-1
         url: jdbc:h2:file:${app.database.data-dir}/iris-h2
         pool-size: 10
+springdoc:
+  api-docs:
+    path: /openapi

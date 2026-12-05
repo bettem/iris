@@ -2,6 +2,7 @@ package com.github.bettem.iris.api.controller;
 
 import com.github.bettem.iris.domain.exception.BadPasswordException;
 import com.github.bettem.iris.domain.exception.BadRequestException;
+import com.github.bettem.iris.domain.exception.PasteExpiredException;
 import com.github.bettem.iris.domain.exception.PasteNotFoundException;
 import com.github.bettem.iris.domain.exception.PastePasswordRequiredException;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PasteNotFoundException.class)
     ProblemDetail notFound(PasteNotFoundException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(PasteExpiredException.class)
+    ProblemDetail expired(PasteExpiredException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.GONE, e.getMessage());
     }
 
     @ExceptionHandler(PastePasswordRequiredException.class)
