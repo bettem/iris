@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="Iris" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
     <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
-    <module name="iris.main" />
+    <module name="iris-server" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.github.bettem.iris.IrisApplication" />
     <method v="2">
       <option name="Make" enabled="true" />

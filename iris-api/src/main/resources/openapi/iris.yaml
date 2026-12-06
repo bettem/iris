@@ -1,0 +1,222 @@
+openapi: 3.0.3
+info:
+  title: Iris
+  description: |
+    A paste bin. Pastes are public, unlisted, or private behind a password.
+    The password for a private paste is sent in the `X-Paste-Password` header.
+  version: 1.0.0
+tags:
+  - name: paste
+
+paths:
+  /api/pastes:
+    post:
+      tags: [paste]
+      operationId: CreatePaste
+      summary: Create a new paste
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePasteRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatePasteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/pastes/{id}:
+    get:
+      tags: [paste]
+      operationId: GetPaste
+      summary: Retrieve a paste
+      description: Get a paste by its ID, providing its password if private.
+      parameters:
+        - $ref: '#/components/parameters/PasteId'
+        - $ref: '#/components/parameters/PastePassword'
+      responses:
+        '200':
+          description: The paste
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasteResponse'
+        '401':
+          $ref: '#/components/responses/PasswordRequired'
+        '403':
+          $ref: '#/components/responses/BadPassword'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Expired'
+
+  /api/pastes/{id}/raw:
+    get:
+      tags: [paste]
+      operationId: GetPasteRaw
+      summary: Get a paste raw
+      description: The paste's content alone, as UTF-8 text.
+      parameters:
+        - $ref: '#/components/parameters/PasteId'
+        - $ref: '#/components/parameters/PastePassword'
+      responses:
+        '200':
+          description: The paste's content
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/PasswordRequired'
+        '403':
+          $ref: '#/components/responses/BadPassword'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Expired'
+
+components:
+  parameters:
+    PasteId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    PastePassword:
+      name: X-Paste-Password
+      in: header
+      required: false
+      description: Password of a private paste. Ignored for other pastes.
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: The request is invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PasswordRequired:
+      description: The paste is private and no password was given
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadPassword:
+      description: The password is wrong
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No paste has that ID
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Expired:
+      description: The paste has expired
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    PasteVisibility:
+      type: string
+      description: |
+        PUBLIC: listed and readable by anyone.
+        UNLISTED: readable by anyone with the ID.
+        PRIVATE: needs the paste's password.
+      enum: [PUBLIC, UNLISTED, PRIVATE]
+
+    CreatePasteRequest:
+      type: object
+      required: [content, visibility]
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        language:
+          type: string
+          description: Language for syntax highlighting, e.g. java
+        visibility:
+          $ref: '#/components/schemas/PasteVisibility'
+        password:
+          type: string
+          description: Required for PRIVATE pastes, not allowed for PUBLIC ones.
+        expirationMinutes:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Minutes until the paste expires. Omit for a paste that never expires.
+
+    CreatePasteResponse:
+      type: object
+      required: [id, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        url:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+
+    PasteResponse:
+      type: object
+      required: [id, name, content, visibility, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        language:
+          type: string
+        visibility:
+          $ref: '#/components/schemas/PasteVisibility'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+
+    Problem:
+      type: object
+      description: An RFC 9457 problem detail, returned for every error.
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string

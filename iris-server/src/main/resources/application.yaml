@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: iris
+  datasource:
+    # The JDBC driver is detected from the URL.
+    url: ${IRIS_DB_URL:${app.database.defaults.${app.database.engine}.url}}
+    username: ${IRIS_DB_USERNAME:}
+    password: ${IRIS_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${IRIS_DB_POOL_SIZE:${app.database.defaults.${app.database.engine}.pool-size}}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+app:
+  database:
+    # Selects the PasteRepository implementation and the datasource defaults below: sqlite | h2
+    engine: ${IRIS_DB_ENGINE:sqlite}
+    # Directory for file-based databases. Mount a persistent volume here in Kubernetes.
+    data-dir: ${IRIS_DATA_DIR:./data}
+    # Per-engine defaults, used unless IRIS_DB_URL / IRIS_DB_POOL_SIZE are set.
+    defaults:
+      sqlite:
+        # WAL + busy_timeout let readers and the single writer coexist without SQLITE_BUSY errors.
+        url: jdbc:sqlite:${app.database.data-dir}/iris.db?journal_mode=WAL&busy_timeout=5000&foreign_keys=true
+        # SQLite allows one writer at a time.
+        pool-size: 1
+      h2:
+        # For a throwaway database: IRIS_DB_URL=jdbc:h2:mem:iris;DB_CLOSE_DELAY=-1
+        url: jdbc:h2:file:${app.database.data-dir}/iris-h2
+        pool-size: 10
+springdoc:
+  api-docs:
+    path: /openapi
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

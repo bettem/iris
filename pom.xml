@@ -12,257 +12,91 @@
     <artifactId>iris</artifactId>
     <!-- Set by CI from GitVersion: ./mvnw verify -Drevision=1.2.3 -->
     <version>${revision}</version>
+    <packaging>pom</packaging>
     <name>iris</name>
-    <description>iris</description>
-    <url/>
-    <licenses>
-        <license/>
-    </licenses>
-    <developers>
-        <developer/>
-    </developers>
-    <scm>
-        <connection/>
-        <developerConnection/>
-        <tag/>
-        <url/>
-    </scm>
+    <description>Iris paste bin</description>
+    <modules>
+        <module>iris-api</module>
+        <module>iris-cli</module>
+        <module>iris-server</module>
+    </modules>
     <properties>
         <revision>0.0.1-SNAPSHOT</revision>
         <java.version>25</java.version>
-        <start-class>com.github.bettem.iris.IrisApplication</start-class>
         <picocli.version>4.7.7</picocli.version>
-        <!-- -DskipUnitTests runs only the end-to-end tests (used by the native CLI builds in CI). -->
+        <openapi-generator.version>7.28.0</openapi-generator.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <skipUnitTests>false</skipUnitTests>
-        <!-- Path of a native CLI binary for the end-to-end tests; empty means test the CLI jar. Set by -Pcli-native. -->
-        <iris.cli.native></iris.cli.native>
         <exe.suffix></exe.suffix>
+        <iris.cli.native></iris.cli.native>
     </properties>
-    <dependencies>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-batch</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jdbc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-liquibase</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-thymeleaf</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-crypto</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>info.picocli</groupId>
-            <artifactId>picocli</artifactId>
-            <version>${picocli.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-devtools</artifactId>
-            <scope>runtime</scope>
-            <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.xerial</groupId>
-            <artifactId>sqlite-jdbc</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-batch-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jdbc-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-liquibase-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-thymeleaf-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>3.2.1</version>
-        </dependency>
-    </dependencies>
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.github.bettem</groupId>
+                <artifactId>iris-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.bettem</groupId>
+                <artifactId>iris-cli</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>info.picocli</groupId>
+                <artifactId>picocli</artifactId>
+                <version>${picocli.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.openapitools</groupId>
+                    <artifactId>openapi-generator-maven-plugin</artifactId>
+                    <version>${openapi-generator.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>templating-maven-plugin</artifactId>
+                    <version>3.2.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>flatten-maven-plugin</artifactId>
+                    <version>1.10.1</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
-            <!-- Generates cli/BuildInfo.java with the project version (works in the jar and the native binary). -->
+            <!-- Replaces ${revision} with the real version in installed/deployed poms, so the modules resolve outside this build. -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
-                <artifactId>templating-maven-plugin</artifactId>
-                <version>3.2.1</version>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <configuration>
+                    <updatePomFile>true</updatePomFile>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                </configuration>
                 <executions>
                     <execution>
+                        <id>flatten</id>
+                        <phase>process-resources</phase>
                         <goals>
-                            <goal>filter-sources</goal>
+                            <goal>flatten</goal>
                         </goals>
                     </execution>
-                </executions>
-            </plugin>
-            <!--
-              Slim CLI jar: target/iris-<version>-cli.jar. Only the CLI, the shared API models, Picocli and Jackson.
-              No Spring. Runs with `java -jar` and is the input to the native build (-Pcli-native).
-              Declared before spring-boot-maven-plugin so it shades the plain jar, not the repackaged one.
-            -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <executions>
-                    <!-- spring-boot-starter-parent shades the whole app by default; the backend uses repackage instead. -->
                     <execution>
-                        <id>default</id>
-                        <phase>none</phase>
-                    </execution>
-                    <execution>
-                        <id>cli-jar</id>
-                        <phase>package</phase>
+                        <id>flatten-clean</id>
+                        <phase>clean</phase>
                         <goals>
-                            <goal>shade</goal>
+                            <goal>clean</goal>
                         </goals>
-                        <configuration>
-                            <shadedArtifactAttached>true</shadedArtifactAttached>
-                            <shadedClassifierName>cli</shadedClassifierName>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <artifactSet>
-                                <includes>
-                                    <include>${project.groupId}:${project.artifactId}</include>
-                                    <include>info.picocli:picocli</include>
-                                    <include>tools.jackson.core:jackson-core</include>
-                                    <include>tools.jackson.core:jackson-databind</include>
-                                    <include>com.fasterxml.jackson.core:jackson-annotations</include>
-                                </includes>
-                            </artifactSet>
-                            <filters>
-                                <filter>
-                                    <artifact>${project.groupId}:${project.artifactId}</artifact>
-                                    <includes>
-                                        <include>com/github/bettem/iris/cli/**</include>
-                                        <include>com/github/bettem/iris/api/model/**</include>
-                                        <include>com/github/bettem/iris/domain/type/**</include>
-                                        <include>META-INF/native-image/**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>module-info.class</exclude>
-                                        <exclude>META-INF/versions/*/module-info.class</exclude>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>META-INF/MANIFEST.MF</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                            <transformers>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>com.github.bettem.iris.cli.IrisCli</mainClass>
-                                    <manifestEntries>
-                                        <Implementation-Title>iris-cli</Implementation-Title>
-                                        <Implementation-Version>${project.version}</Implementation-Version>
-                                        <Multi-Release>true</Multi-Release>
-                                    </manifestEntries>
-                                </transformer>
-                            </transformers>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <!-- Backend: target/iris-<version>.jar, with META-INF/build-info.properties (version, time). -->
-            <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>build-info</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>default-compile</id>
-                        <phase>compile</phase>
-                        <goals>
-                            <goal>compile</goal>
-                        </goals>
-                        <configuration>
-                            <annotationProcessorPaths>
-                                <path>
-                                    <groupId>org.projectlombok</groupId>
-                                    <artifactId>lombok</artifactId>
-                                </path>
-                                <path>
-                                    <groupId>org.springframework.boot</groupId>
-                                    <artifactId>spring-boot-configuration-processor</artifactId>
-                                </path>
-                                <!-- Generates GraalVM reflection config for the Picocli commands. -->
-                                <path>
-                                    <groupId>info.picocli</groupId>
-                                    <artifactId>picocli-codegen</artifactId>
-                                    <version>${picocli.version}</version>
-                                </path>
-                            </annotationProcessorPaths>
-                            <compilerArgs>
-                                <arg>-Aproject=${project.groupId}/${project.artifactId}</arg>
-                            </compilerArgs>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>default-testCompile</id>
-                        <phase>test-compile</phase>
-                        <goals>
-                            <goal>testCompile</goal>
-                        </goals>
-                        <configuration>
-                            <annotationProcessorPaths>
-                                <path>
-                                    <groupId>org.projectlombok</groupId>
-                                    <artifactId>lombok</artifactId>
-                                </path>
-                            </annotationProcessorPaths>
-                        </configuration>
                     </execution>
                 </executions>
             </plugin>
@@ -273,30 +107,8 @@
                     <skipTests>${skipUnitTests}</skipTests>
                 </configuration>
             </plugin>
-            <!-- End-to-end tests (*IT): run the packaged CLI as a real process against the packaged backend jar. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>integration-test</goal>
-                            <goal>verify</goal>
-                        </goals>
-                    </execution>
-                </executions>
-                <configuration>
-                    <systemPropertyVariables>
-                        <iris.server.jar>${project.build.directory}/${project.build.finalName}.jar</iris.server.jar>
-                        <iris.cli.jar>${project.build.directory}/${project.build.finalName}-cli.jar</iris.cli.jar>
-                        <iris.cli.native>${iris.cli.native}</iris.cli.native>
-                        <iris.version>${project.version}</iris.version>
-                    </systemPropertyVariables>
-                </configuration>
-            </plugin>
         </plugins>
     </build>
-
     <profiles>
         <profile>
             <id>windows</id>
@@ -309,51 +121,11 @@
                 <exe.suffix>.exe</exe.suffix>
             </properties>
         </profile>
-        <!--
-          Native CLI binary with GraalVM (JAVA_HOME must be a GraalVM 25): target/iris (iris.exe on Windows).
-          Built from the slim CLI jar; the end-to-end tests then run against the binary.
-          Extra native-image flags can be passed with the NATIVE_IMAGE_OPTIONS environment variable
-          (CI uses it for a fully static musl build on Linux x64).
-        -->
         <profile>
             <id>cli-native</id>
             <properties>
-                <iris.cli.native>${project.build.directory}/iris${exe.suffix}</iris.cli.native>
+                <iris.cli.native>${project.basedir}/../iris-cli/target/iris${exe.suffix}</iris.cli.native>
             </properties>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>exec-maven-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>native-cli</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>exec</goal>
-                                </goals>
-                                <configuration>
-                                    <executable>native-image</executable>
-                                    <workingDirectory>${project.build.directory}</workingDirectory>
-                                    <arguments>
-                                        <argument>-jar</argument>
-                                        <argument>${project.build.directory}/${project.build.finalName}-cli.jar</argument>
-                                        <argument>-o</argument>
-                                        <argument>${project.build.directory}/iris</argument>
-                                        <argument>--no-fallback</argument>
-                                        <!-- Optimise for size: a much smaller binary; the speed difference doesn't matter for a CLI. -->
-                                        <argument>-Os</argument>
-                                        <!-- Runs on any CPU of the architecture, not just the build machine's. -->
-                                        <argument>-march=compatibility</argument>
-                                        <argument>-H:+ReportExceptionStackTraces</argument>
-                                    </arguments>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
-
 </project>

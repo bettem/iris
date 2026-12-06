@@ -1,0 +1,31 @@
+[
+  {
+    "name": "com.github.bettem.iris.api.model.CreatePasteRequest",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.github.bettem.iris.api.model.CreatePasteResponse",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.github.bettem.iris.api.model.PasteResponse",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.github.bettem.iris.api.model.Problem",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "com.github.bettem.iris.api.model.PasteVisibility",
+    "allDeclaredFields": true,
+    "allPublicMethods": true
+  }
+]

@@ -45,8 +45,8 @@ jobs:
       - name: Collect artifacts
         run: |
           mkdir -p dist
-          cp "target/iris-$VERSION.jar"     "dist/iris-server-$VERSION.jar"
-          cp "target/iris-$VERSION-cli.jar" "dist/iris-cli-$VERSION.jar"
+          cp "iris-server/target/iris-server-$VERSION.jar"          "dist/iris-server-$VERSION.jar"
+          cp "iris-cli/target/iris-cli-$VERSION-standalone.jar" "dist/iris-cli-$VERSION.jar"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -59,8 +59,8 @@ jobs:
         with:
           name: test-reports-jars
           path: |
-            target/surefire-reports
-            target/failsafe-reports
+            */target/surefire-reports
+            */target/failsafe-reports
 
   cli-native:
     name: CLI ${{ matrix.platform }}
@@ -97,7 +97,7 @@ jobs:
           native-image-musl: ${{ matrix.static && 'true' || 'false' }}
           cache: maven
 
-      # Builds target/iris(.exe) with native-image, then runs the end-to-end tests against the binary.
+      # Builds iris-cli/target/iris(.exe) with native-image, then runs the end-to-end tests against the binary.
       - name: Build and test native CLI
         run: |
           MVNW=./mvnw
@@ -110,12 +110,12 @@ jobs:
           mkdir -p dist
           NAME="iris-cli-$VERSION-${{ matrix.platform }}"
           if [ "$RUNNER_OS" = "Windows" ]; then
-            BINARY=target/iris.exe
+            BINARY=iris-cli/target/iris.exe
             7z a -tzip -mx=9 "dist/$NAME.zip" "./$BINARY"
             ARCHIVE="dist/$NAME.zip"
           else
-            BINARY=target/iris
-            XZ_OPT=-9e tar -cJf "dist/$NAME.tar.xz" -C target iris
+            BINARY=iris-cli/target/iris
+            XZ_OPT=-9e tar -cJf "dist/$NAME.tar.xz" -C iris-cli/target iris
             ARCHIVE="dist/$NAME.tar.xz"
           fi
           mb() { awk -v b="$(wc -c < "$1")" 'BEGIN { printf "%.1f MB", b / 1048576 }'; }
@@ -137,4 +137,4 @@ jobs:
         if: failure()
         with:
           name: test-reports-${{ matrix.platform }}
-          path: target/failsafe-reports
+          path: iris-server/target/failsafe-reports

@@ -1,0 +1,9 @@
+ __  .______       __       _______.
+|  | |   _  \     |  |     /       |
+|  | |  |_)  |    |  |    |   (----`
+|  | |      /     |  |     \   \
+|  | |  |\  \----.|  | .----)   |
+|__| | _| `._____||__| |_______/
+
+${application.title} ${application.version}
+Powered by Spring Boot ${spring-boot.version}
