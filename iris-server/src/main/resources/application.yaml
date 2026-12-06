@@ -29,7 +29,8 @@ app:
         pool-size: 10
 springdoc:
   api-docs:
-    path: /openapi
+    # JSON here; YAML at /openapi.json.yaml. Swagger UI (/swagger-ui.html) follows this path.
+    path: /openapi.json
 management:
   endpoints:
     web:

@@ -17,6 +17,7 @@
     <description>Iris paste bin</description>
     <modules>
         <module>iris-api</module>
+        <module>iris-ui</module>
         <module>iris-cli</module>
         <module>iris-server</module>
     </modules>
@@ -35,6 +36,11 @@
             <dependency>
                 <groupId>com.github.bettem</groupId>
                 <artifactId>iris-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.bettem</groupId>
+                <artifactId>iris-ui</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -66,6 +72,11 @@
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>templating-maven-plugin</artifactId>
                     <version>3.2.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>com.github.eirslett</groupId>
+                    <artifactId>frontend-maven-plugin</artifactId>
+                    <version>2.0.2</version>
                 </plugin>
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>

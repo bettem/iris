@@ -1,6 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Test" type="JUnit" factoryName="JUnit">
-    <module name="iris-server.test" />
+  <configuration default="false" name="test" type="JUnit" factoryName="JUnit">
     <option name="PACKAGE_NAME" value="com.github.bettem.iris" />
     <option name="MAIN_CLASS_NAME" value="" />
     <option name="METHOD_NAME" value="" />

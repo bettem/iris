@@ -102,7 +102,8 @@ jobs:
         run: |
           MVNW=./mvnw
           if [ "$RUNNER_OS" = "Windows" ]; then MVNW=./mvnw.cmd; fi
-          "$MVNW" verify -Pcli-native -DskipUnitTests -Drevision="$VERSION"
+          # The web UI is skipped: these jobs only test the CLI against the server.
+          "$MVNW" verify -Pcli-native -DskipUnitTests -Dskip.installnodenpm -Dskip.npm -Drevision="$VERSION"
 
       # xz compresses native binaries far better than gzip; Windows gets a maximum-compression zip.
       - name: Package
