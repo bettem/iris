@@ -10,7 +10,6 @@ spring:
       maximum-pool-size: ${IRIS_DB_POOL_SIZE:${app.database.defaults.${app.database.engine}.pool-size}}
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
-
 app:
   database:
     # Selects the PasteRepository implementation and the datasource defaults below: sqlite | h2
@@ -36,3 +35,13 @@ management:
     web:
       exposure:
         include: health,info,metrics,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+logging:
+  include-application-name: false
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-},%X{spanId:-}] [%15.15t] %-40.40logger{39} : %m%n"
+  level:
+    root: INFO
+    com.example.web.RequestLoggingFilter: INFO
