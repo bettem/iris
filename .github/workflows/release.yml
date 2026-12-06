@@ -1,5 +1,6 @@
 # Creates a GitHub release for a vX.Y.Z tag, with the backend jar, the CLI jar, native CLI
-# binaries for Linux, macOS and Windows, and SHA256SUMS.
+# binaries for Linux, macOS and Windows, and SHA256SUMS, and pushes the backend image to
+# ghcr.io/<owner>/iris-server:X.Y.Z.
 #
 # Runs when:
 #   - CI tags a push to main (ci.yml calls this with the artifacts it already built), or
@@ -63,6 +64,19 @@ jobs:
       version: ${{ needs.resolve.outputs.version }}
       ref: refs/tags/${{ needs.resolve.outputs.tag }}
 
+  docker:
+    name: Docker
+    needs: [resolve, build]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || (inputs.use-run-artifacts && needs.build.result == 'skipped')) }}
+    uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+      ref: refs/tags/${{ needs.resolve.outputs.tag }}
+      push: true
+    permissions:
+      contents: read
+      packages: write
+
   publish:
     name: Publish ${{ needs.resolve.outputs.tag }}
     needs: [resolve, build]
@@ -115,6 +129,12 @@ jobs:
             | `iris-cli-${{ env.VERSION }}-windows-x64.zip` | CLI, Windows x64 |
             | `iris-cli-${{ env.VERSION }}.jar` | CLI for any other platform (e.g. Intel Macs): `java -jar iris-cli-${{ env.VERSION }}.jar` |
             | `SHA256SUMS` | Checksums |
+
+            ## Docker
+
+            ```sh
+            docker run -p 8080:8080 -v iris-data:/data ghcr.io/${{ github.repository_owner }}/iris-server:${{ env.VERSION }}
+            ```
 
             Unpack with `tar -xf iris-cli-*.tar.xz` (or unzip on Windows); the CLI is the single `iris` binary inside.
             It talks to the server in `IRIS_SERVER` (or `--server`). On macOS, clear the download

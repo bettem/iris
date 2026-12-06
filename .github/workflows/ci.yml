@@ -1,5 +1,5 @@
 # Every push and pull request: work out the version, then build and test everything.
-# Pushes to main that pass are tagged vX.Y.Z automatically and released (see release.yml).
+# Pushes to main that pass are tagged vX.Y.Z automatically and released, with the Docker image (see release.yml).
 name: CI
 
 on:
@@ -43,10 +43,22 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
+  # Checks the image builds; release.yml pushes it.
+  docker:
+    name: Docker
+    needs: [version, build]
+    uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      push: false
+    permissions:
+      contents: read
+      packages: write
+
   tag:
     name: Tag v${{ needs.version.outputs.version }}
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [version, build]
+    needs: [version, build, docker]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -87,3 +99,4 @@ jobs:
       use-run-artifacts: true
     permissions:
       contents: write
+      packages: write
