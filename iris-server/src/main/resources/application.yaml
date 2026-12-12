@@ -12,7 +12,7 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
 app:
   database:
-    # Selects the PasteRepository implementation and the datasource defaults below: sqlite | h2
+    # sqlite | h2 | postgresql
     engine: ${IRIS_DB_ENGINE:sqlite}
     # Directory for file-based databases. Mount a persistent volume here in Kubernetes.
     data-dir: ${IRIS_DATA_DIR:./data}
@@ -26,6 +26,10 @@ app:
       h2:
         # For a throwaway database: IRIS_DB_URL=jdbc:h2:mem:iris;DB_CLOSE_DELAY=-1
         url: jdbc:h2:file:${app.database.data-dir}/iris-h2
+        pool-size: 10
+      postgresql:
+        # Normally overridden with IRIS_DB_URL, IRIS_DB_USERNAME and IRIS_DB_PASSWORD.
+        url: jdbc:postgresql://localhost:5432/iris
         pool-size: 10
 springdoc:
   api-docs:
@@ -42,7 +46,7 @@ management:
 logging:
   include-application-name: false
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-},%X{spanId:-}] [%15.15t] %-40.40logger{39} : %m%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-}] [%15.15t] %-40.40logger{39} : %m%n"
   level:
     root: INFO
     com.example.web.RequestLoggingFilter: INFO

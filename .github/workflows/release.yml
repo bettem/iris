@@ -1,6 +1,6 @@
 # Creates a GitHub release for a vX.Y.Z tag, with the backend jar, the CLI jar, native CLI
-# binaries for Linux, macOS and Windows, and SHA256SUMS, and pushes the backend image to
-# ghcr.io/<owner>/iris-server:X.Y.Z.
+# binaries for Linux, macOS and Windows, the Helm chart, and SHA256SUMS, pushes the backend image to
+# ghcr.io/<owner>/iris-server:X.Y.Z and the Helm chart to oci://ghcr.io/<owner>/charts/iris (version X.Y.Z).
 #
 # Runs when:
 #   - CI tags a push to main (ci.yml calls this with the artifacts it already built), or
@@ -77,11 +77,25 @@ jobs:
       contents: read
       packages: write
 
+  # Pushes the chart. When reusing the calling run's artifacts, CI has already uploaded the .tgz.
+  helm:
+    name: Helm
+    needs: resolve
+    uses: ./.github/workflows/helm.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+      ref: refs/tags/${{ needs.resolve.outputs.tag }}
+      push: true
+      upload-artifact: ${{ !inputs.use-run-artifacts }}
+    permissions:
+      contents: read
+      packages: write
+
   publish:
     name: Publish ${{ needs.resolve.outputs.tag }}
-    needs: [resolve, build]
+    needs: [resolve, build, helm]
     # Runs after a fresh build, or straight away when reusing the calling run's artifacts.
-    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || (inputs.use-run-artifacts && needs.build.result == 'skipped')) }}
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.helm.result == 'success' && (needs.build.result == 'success' || (inputs.use-run-artifacts && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,6 +118,7 @@ jobs:
             "iris-cli-$VERSION-linux-arm64.tar.xz"
             "iris-cli-$VERSION-macos-arm64.tar.xz"
             "iris-cli-$VERSION-windows-x64.zip"
+            "iris-$VERSION.tgz"
           )
           for f in "${expected[@]}"; do
             [ -f "$f" ] || { echo "::error::Missing release asset $f"; ls -l; exit 1; }
@@ -128,6 +143,7 @@ jobs:
             | `iris-cli-${{ env.VERSION }}-macos-arm64.tar.xz` | CLI, macOS Apple Silicon |
             | `iris-cli-${{ env.VERSION }}-windows-x64.zip` | CLI, Windows x64 |
             | `iris-cli-${{ env.VERSION }}.jar` | CLI for any other platform (e.g. Intel Macs): `java -jar iris-cli-${{ env.VERSION }}.jar` |
+            | `iris-${{ env.VERSION }}.tgz` | Helm chart (also at `oci://ghcr.io/${{ github.repository_owner }}/charts/iris`) |
             | `SHA256SUMS` | Checksums |
 
             ## Docker
@@ -135,6 +151,14 @@ jobs:
             ```sh
             docker run -p 8080:8080 -v iris-data:/data ghcr.io/${{ github.repository_owner }}/iris-server:${{ env.VERSION }}
             ```
+
+            ## Helm
+
+            ```sh
+            helm install iris oci://ghcr.io/${{ github.repository_owner }}/charts/iris --version ${{ env.VERSION }}
+            ```
+
+            Database (`database.engine`: sqlite, h2 or postgresql), metrics/PodMonitor and scaling options are in the chart's `values.yaml`.
 
             Unpack with `tar -xf iris-cli-*.tar.xz` (or unzip on Windows); the CLI is the single `iris` binary inside.
             It talks to the server in `IRIS_SERVER` (or `--server`). On macOS, clear the download

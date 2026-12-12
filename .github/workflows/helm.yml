@@ -1,0 +1,99 @@
+# Reusable: lints and packages the Helm chart in charts/iris, stamped with the release version
+# (chart version and appVersion both = the version, so the chart's default image tag is the
+# matching iris-server image), and optionally pushes it to oci://ghcr.io/<owner>/charts/iris.
+#   ci.yml      every push and PR: lint, render the main scenarios, package, upload the .tgz artifact
+#   release.yml every release: the same, then push to GHCR (the .tgz is also attached to the release)
+name: Helm chart
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Chart version and appVersion
+        required: true
+        type: string
+      push:
+        description: Push the chart to the OCI registry
+        required: false
+        type: boolean
+        default: false
+      upload-artifact:
+        description: Upload the packaged chart as the "helm-chart" workflow artifact
+        required: false
+        type: boolean
+        default: true
+      ref:
+        description: Git ref to take the chart from (defaults to the commit that triggered the run)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  VERSION: ${{ inputs.version }}
+  CHART_DIR: charts/iris
+
+jobs:
+  chart:
+    name: Chart ${{ inputs.push && 'package and push' || 'lint and package' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: azure/setup-helm@v4
+
+      - name: Lint
+        run: helm lint --strict "$CHART_DIR"
+
+      - name: Render scenarios
+        run: |
+          set -euo pipefail
+          render() { helm template ci "$CHART_DIR" "$@" > /dev/null; }
+          render
+          render --set database.engine=h2
+          render --set database.engine=h2,database.h2.mode=mem,persistence.enabled=false
+          render --set database.engine=postgresql,database.postgresql.host=pg,database.auth.username=u,database.auth.password=p
+          render --set database.engine=pgsql,database.postgresql.host=pg,database.auth.existingSecret=db,autoscaling.enabled=true,podDisruptionBudget.enabled=true,metrics.enabled=true,ingress.enabled=true
+          refuse() { if helm template ci "$CHART_DIR" "$@" > /dev/null 2>&1; then echo "::error::Rendered but should be refused: $*"; exit 1; fi; }
+          refuse --set replicaCount=2
+          refuse --set autoscaling.enabled=true
+          refuse --set database.engine=postgresql
+          refuse --set database.engine=mysql
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          helm package "$CHART_DIR" --version "$VERSION" --app-version "$VERSION" --destination dist
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload-artifact
+        with:
+          name: helm-chart
+          path: dist/*.tgz
+          if-no-files-found: error
+
+      - name: Push to ${{ env.REGISTRY }}
+        if: inputs.push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          # OCI repository names must be lowercase.
+          REPO="oci://$REGISTRY/${OWNER,,}/charts"
+          echo "$TOKEN" | helm registry login "$REGISTRY" --username "$ACTOR" --password-stdin
+          helm push "dist/iris-$VERSION.tgz" "$REPO"
+          {
+            echo "### Helm chart pushed"
+            echo '```sh'
+            echo "helm install iris $REPO/iris --version $VERSION"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

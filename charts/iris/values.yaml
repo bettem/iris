@@ -1,0 +1,344 @@
+# Default values for the iris chart.
+# Every option the chart understands is listed here with its default. Commented-out blocks show
+# the shape of optional settings.
+
+# -- Number of server pods. Ignored when autoscaling.enabled is true.
+# Above 1 needs database.engine=postgresql: SQLite and H2 keep their data in one pod's volume.
+replicaCount: 1
+
+image:
+  # -- Server image.
+  repository: ghcr.io/bettem/iris-server
+  # -- Image tag. Defaults to the chart's appVersion.
+  tag: ""
+  # -- Pin by digest (sha256:...). Takes precedence over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# -- Secrets for pulling from a private registry, e.g. [{name: ghcr-creds}].
+imagePullSecrets: []
+
+# -- Override the chart name in resource names.
+nameOverride: ""
+# -- Override the full resource name.
+fullnameOverride: ""
+
+# ---------------------------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------------------------
+database:
+  # -- Database engine: sqlite | h2 | postgresql (pgsql and postgres are accepted as aliases).
+  #   sqlite      a file in the data volume. Single replica only.
+  #   h2          a file in the data volume (h2.mode=file), or in memory (h2.mode=mem). Single replica only.
+  #   postgresql  an external PostgreSQL server (postgresql.host). Can be scaled out.
+  engine: sqlite
+
+  # -- Full JDBC URL. When set, it replaces the URL the chart builds from the settings below
+  # for any engine, e.g. "jdbc:postgresql://db1,db2:5432/iris?targetServerType=primary".
+  url: ""
+
+  # -- Size of the connection pool in each pod. Empty uses the server's default for the engine
+  # (sqlite: 1, since SQLite allows one writer; h2 and postgresql: 10).
+  poolSize: ""
+
+  # -- Directory inside the container for file-based databases (sqlite, h2 file mode).
+  # The persistence volume is mounted here.
+  dataDir: /data
+
+  sqlite:
+    # -- Database file name inside dataDir.
+    fileName: iris.db
+    # -- Extra connection parameters appended to the JDBC URL.
+    params:
+      journal_mode: WAL
+      busy_timeout: "5000"
+      foreign_keys: "true"
+
+  h2:
+    # -- file: stored in dataDir (persisted). mem: in memory, lost when the pod restarts.
+    mode: file
+    # -- Database name: the file name (without .mv.db) in file mode, the in-memory name in mem mode.
+    name: iris-h2
+    # -- Extra connection parameters appended to the JDBC URL as ;KEY=VALUE.
+    params: {}
+    #   AUTO_SERVER: "FALSE"
+
+  postgresql:
+    # -- Hostname of the PostgreSQL server, e.g. my-postgres.db.svc.cluster.local. Required for postgresql.
+    host: ""
+    port: 5432
+    # -- Database name. It must already exist; the server creates its tables on startup (Liquibase).
+    database: iris
+    # -- Schema to use. Empty uses the user's default search_path (normally public).
+    schema: ""
+    # -- SSL mode: disable | allow | prefer | require | verify-ca | verify-full. Empty uses the driver default (prefer).
+    sslMode: ""
+    # -- Extra connection parameters appended to the JDBC URL.
+    params: {}
+    #   connectTimeout: "10"
+    #   ApplicationName: iris
+
+  # Credentials. Used by postgresql and h2; SQLite has no users and ignores them.
+  auth:
+    # -- Database user. Ignored when existingSecret is set.
+    username: ""
+    # -- Database password. Ignored when existingSecret is set. Prefer existingSecret in production.
+    password: ""
+    # -- Name of an existing Secret holding the credentials. The chart then creates no Secret.
+    existingSecret: ""
+    # -- Key of the username in existingSecret. Leave empty to take the username from auth.username instead.
+    usernameKey: username
+    # -- Key of the password in existingSecret.
+    passwordKey: password
+
+# Volume for the file-based engines (sqlite, h2 in file mode). Not created for postgresql or h2 in mem mode.
+persistence:
+  # -- Keep the database on a PersistentVolumeClaim. When false, an emptyDir is used and data
+  # is lost whenever the pod is replaced.
+  enabled: true
+  # -- Use an existing PVC instead of creating one.
+  existingClaim: ""
+  # -- StorageClass of the new PVC. Empty uses the cluster default; "-" sets storageClassName: "" (no dynamic provisioning).
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  # -- Keep the PVC when the release is uninstalled (adds helm.sh/resource-policy: keep).
+  retain: true
+  annotations: {}
+  labels: {}
+  # -- Label selector to bind to a specific pre-provisioned PersistentVolume.
+  selector: {}
+  # -- Size limit of the emptyDir used when persistence.enabled is false.
+  emptyDirSizeLimit: ""
+
+# ---------------------------------------------------------------------------------------------
+# Metrics
+# ---------------------------------------------------------------------------------------------
+metrics:
+  # -- Expose Prometheus metrics at /actuator/prometheus on the management port and create a
+  # PodMonitor (needs the Prometheus Operator CRDs). When false, only health and info are exposed.
+  enabled: false
+  podMonitor:
+    # -- Namespace for the PodMonitor. Defaults to the release namespace.
+    namespace: ""
+    # -- Extra labels, e.g. the label your Prometheus selects PodMonitors by ({release: kube-prometheus-stack}).
+    labels: {}
+    annotations: {}
+    # -- Scrape interval. Empty uses Prometheus' default.
+    interval: 30s
+    # -- Scrape timeout. Empty uses Prometheus' default.
+    scrapeTimeout: ""
+    honorLabels: false
+    # -- Relabelings applied before scraping.
+    relabelings: []
+    # -- Relabelings applied to the scraped samples.
+    metricRelabelings: []
+    # -- Pod labels copied onto the scraped series.
+    podTargetLabels: []
+    # -- Job label for the scraped series. Empty lets the operator choose (namespace/name).
+    jobLabel: ""
+
+# Spring Boot Actuator (health, info, metrics). It runs on its own port, kept off the Service
+# and Ingress: only probes and Prometheus reach it.
+management:
+  port: 8081
+
+# ---------------------------------------------------------------------------------------------
+# Application
+# ---------------------------------------------------------------------------------------------
+logging:
+  # -- Root log level: TRACE | DEBUG | INFO | WARN | ERROR.
+  level: INFO
+  # -- Per-logger levels, e.g. {com.github.bettem.iris: DEBUG, org.springframework.jdbc: DEBUG}.
+  loggers: {}
+
+# -- JVM options (JAVA_TOOL_OPTIONS). Heap follows the container memory limit by default.
+javaOpts: "-XX:MaxRAMPercentage=75"
+
+# -- Extra environment variables for the server container. Any Spring property can be set this
+# way, e.g. MANAGEMENT_TRACING_SAMPLING_PROBABILITY or MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT.
+extraEnv: []
+#  - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
+#    value: "0.1"
+#  - name: SOME_SECRET
+#    valueFrom:
+#      secretKeyRef:
+#        name: my-secret
+#        key: value
+
+# -- Extra envFrom sources (ConfigMaps / Secrets) for the server container.
+extraEnvFrom: []
+#  - configMapRef:
+#      name: iris-extra-config
+
+# ---------------------------------------------------------------------------------------------
+# Networking
+# ---------------------------------------------------------------------------------------------
+service:
+  # -- ClusterIP | NodePort | LoadBalancer
+  type: ClusterIP
+  port: 80
+  # -- Fixed node port when type is NodePort or LoadBalancer. Empty lets Kubernetes pick one.
+  nodePort: ""
+  # -- Fixed IP for a LoadBalancer, where the provider supports it.
+  loadBalancerIP: ""
+  loadBalancerSourceRanges: []
+  # -- Cluster | Local, for NodePort and LoadBalancer.
+  externalTrafficPolicy: ""
+  sessionAffinity: ""
+  annotations: {}
+  labels: {}
+
+ingress:
+  enabled: false
+  # -- IngressClass name, e.g. nginx or traefik.
+  className: ""
+  annotations: {}
+  #  cert-manager.io/cluster-issuer: letsencrypt
+  #  nginx.ingress.kubernetes.io/proxy-body-size: 10m
+  labels: {}
+  hosts:
+    - host: iris.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: iris-tls
+  #    hosts:
+  #      - iris.local
+
+# ---------------------------------------------------------------------------------------------
+# Scaling and availability
+# ---------------------------------------------------------------------------------------------
+autoscaling:
+  # -- Create a HorizontalPodAutoscaler. Needs database.engine=postgresql.
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  # -- Target average CPU use, as a percentage of resources.requests.cpu. Empty to not scale on CPU.
+  targetCPUUtilizationPercentage: 75
+  # -- Target average memory use, as a percentage of resources.requests.memory. Empty to not scale on memory.
+  targetMemoryUtilizationPercentage: ""
+  # -- Extra HPA metrics (autoscaling/v2 MetricSpec list), e.g. custom or external metrics.
+  metrics: []
+  # -- HPA scaling behavior (autoscaling/v2 HorizontalPodAutoscalerBehavior).
+  behavior: {}
+  #  scaleDown:
+  #    stabilizationWindowSeconds: 300
+
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget. Only useful with more than one replica.
+  enabled: false
+  # -- Set one of minAvailable or maxUnavailable.
+  minAvailable: 1
+  maxUnavailable: ""
+
+# -- Deployment update strategy. Empty picks Recreate for the file-based engines (the volume is
+# ReadWriteOnce and the database file must have one writer) and RollingUpdate for postgresql.
+updateStrategy: {}
+#  type: RollingUpdate
+#  rollingUpdate:
+#    maxSurge: 25%
+#    maxUnavailable: 0
+
+revisionHistoryLimit: 10
+
+# ---------------------------------------------------------------------------------------------
+# Pod
+# ---------------------------------------------------------------------------------------------
+# -- Requests and limits. Size the memory limit for the JVM (javaOpts uses 75% of it for heap).
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
+
+livenessProbe:
+  enabled: true
+  initialDelaySeconds: 0
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+  successThreshold: 1
+
+readinessProbe:
+  enabled: true
+  initialDelaySeconds: 0
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+  successThreshold: 1
+
+# Gives the JVM time to start (and Liquibase to migrate) before liveness checks begin.
+startupProbe:
+  enabled: true
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  # 5s x 30 = up to 150s to start.
+  failureThreshold: 30
+  successThreshold: 1
+
+serviceAccount:
+  # -- Create a ServiceAccount for the pods.
+  create: true
+  # -- Name of the ServiceAccount. Defaults to the full name when create is true, else "default".
+  name: ""
+  automountServiceAccountToken: false
+  annotations: {}
+
+# -- Mount the ServiceAccount token in the pod. The server does not call the Kubernetes API.
+automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+# -- Annotations on the Deployment itself.
+deploymentAnnotations: {}
+# -- Labels added to every resource.
+commonLabels: {}
+
+# The image runs as UID/GID 1000; fsGroup makes the data volume writable for it.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# -- Size limit of the writable /tmp emptyDir (needed with readOnlyRootFilesystem). Empty for no limit.
+tmpSizeLimit: 256Mi
+
+priorityClassName: ""
+# -- Seconds to finish in-flight requests on shutdown.
+terminationGracePeriodSeconds: 30
+nodeSelector: {}
+tolerations: []
+affinity: {}
+# -- Topology spread constraints. The pod selector labels are filled in when labelSelector is omitted.
+topologySpreadConstraints: []
+#  - maxSkew: 1
+#    topologyKey: topology.kubernetes.io/zone
+#    whenUnsatisfiable: ScheduleAnyway
+
+# -- Extra volumes for the pod.
+extraVolumes: []
+# -- Extra volume mounts for the server container.
+extraVolumeMounts: []
+# -- Init containers, e.g. one that waits for the database.
+initContainers: []
+# -- Sidecar containers.
+sidecars: []
+
+# -- Extra Kubernetes objects to deploy with the release (templated, so {{ }} works).
+extraObjects: []

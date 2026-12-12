@@ -1,0 +1,34 @@
+Iris is deployed as {{ include "iris.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+Database: {{ include "iris.db.engine" . }}
+{{- if include "iris.db.fileBased" . }}
+  {{- if .Values.persistence.enabled }} (stored on PVC {{ default (printf "%s-data" (include "iris.fullname" .)) .Values.persistence.existingClaim }})
+  {{- else }}
+  WARNING: persistence.enabled=false, so the database is lost whenever the pod is replaced.
+  {{- end }}
+{{- else if eq (include "iris.db.engine" .) "h2" }}
+  WARNING: H2 runs in memory, so the database is lost whenever the pod restarts.
+{{- end }}
+{{- if .Values.autoscaling.enabled }}
+Replicas: autoscaled between {{ .Values.autoscaling.minReplicas }} and {{ .Values.autoscaling.maxReplicas }}
+{{- else }}
+Replicas: {{ .Values.replicaCount }}
+{{- end }}
+Metrics: {{ if .Values.metrics.enabled }}enabled, scraped by PodMonitor {{ include "iris.fullname" . }} from :{{ .Values.management.port }}/actuator/prometheus{{ else }}disabled{{ end }}
+
+Open the app:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}{{ (first .paths).path }}
+{{- end }}
+{{- else if eq .Values.service.type "LoadBalancer" }}
+  kubectl get svc -n {{ .Release.Namespace }} {{ include "iris.fullname" . }} -w   # wait for EXTERNAL-IP
+  then http://<EXTERNAL-IP>:{{ .Values.service.port }}
+{{- else if eq .Values.service.type "NodePort" }}
+  export NODE_PORT=$(kubectl get -n {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" svc {{ include "iris.fullname" . }})
+  export NODE_IP=$(kubectl get nodes -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+{{- else }}
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "iris.fullname" . }} 8080:{{ .Values.service.port }}
+  then http://localhost:8080 (API docs at /swagger-ui.html)
+{{- end }}

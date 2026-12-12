@@ -12,7 +12,7 @@ import java.util.Set;
 public class DatabaseEnvironmentInitializer implements ApplicationListener<ApplicationEnvironmentPreparedEvent> {
 
     /** Must match the {@code havingValue} of each {@code PasteRepository} implementation. */
-    public static final Set<String> SUPPORTED_ENGINES = Set.of("sqlite", "h2");
+    public static final Set<String> SUPPORTED_ENGINES = Set.of("sqlite", "h2", "postgresql");
 
     @Override
     public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {

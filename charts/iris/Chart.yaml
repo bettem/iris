@@ -1,0 +1,13 @@
+apiVersion: v2
+name: iris
+description: Iris paste bin server (API, web UI and metrics) backed by SQLite, H2 or PostgreSQL.
+type: application
+# Chart version. Bump on every chart change.
+version: 0.1.0
+# Default image tag (image.tag overrides it). Matches the iris-server release tags (vX.Y.Z -> X.Y.Z).
+appVersion: "0.1.0"
+home: https://github.com/bettem/iris
+sources:
+  - https://github.com/bettem/iris
+keywords:
+  - iris

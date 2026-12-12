@@ -27,7 +27,7 @@ class DatabaseEnvironmentInitializerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"sqlite", "h2"})
+    @ValueSource(strings = {"sqlite", "h2", "postgresql"})
     @DisplayName("accepts every supported engine")
     void acceptsSupportedEngines(String engine) {
         assertThatCode(() -> fire(new MockEnvironment().withProperty("app.database.engine", engine)))
