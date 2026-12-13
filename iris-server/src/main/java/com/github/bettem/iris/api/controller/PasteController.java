@@ -2,9 +2,11 @@ package com.github.bettem.iris.api.controller;
 
 import com.github.bettem.iris.api.mapper.RequestMapper;
 import com.github.bettem.iris.api.model.*;
+import com.github.bettem.iris.domain.exception.PasteNotFoundException;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.services.CreatePasteUseCase;
 import com.github.bettem.iris.domain.services.GetPasteUseCase;
+import com.github.bettem.iris.domain.services.ListPublicPastesUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.tags.Tags;
@@ -15,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 
 @RestController
@@ -28,7 +31,16 @@ public class PasteController {
 
     private final CreatePasteUseCase createPasteUseCase;
     private final GetPasteUseCase getPaste;
+    private final ListPublicPastesUseCase listPublicPastes;
     private final RequestMapper mapper;
+
+    @GetMapping
+    @Tags(@Tag(name= "paste"))
+    @Operation(operationId = "ListPublicPastes", summary = "List public pastes", description = "Public pastes that have not expired, newest first, without their content.")
+    public List<PasteSummary> list(@RequestParam(required = false) String q,
+                                   @RequestParam(defaultValue = "" + ListPublicPastesUseCase.DEFAULT_LIMIT) int limit) {
+        return listPublicPastes.execute(q, limit).stream().map(mapper::toPasteSummary).toList();
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -49,15 +61,18 @@ public class PasteController {
         return mapper.toPasteResponse(paste);
     }
 
-    @GetMapping("/{id}/raw")
+    @GetMapping("/{id}/files/{sequence}/raw")
     @Tags(@Tag(name= "paste"))
-    @Operation(operationId = "GetPasteRaw", summary = "Get a paste raw", description = "Get the raw contents of a paste.")
-    public ResponseEntity<String> getRaw(@PathVariable String id,
-                                         @RequestHeader(name = PASSWORD_HEADER, required = false) String password) {
+    @Operation(operationId = "GetPasteFileRaw", summary = "Get one file of a paste raw", description = "Get the raw content of the paste's file with this sequence.")
+    public ResponseEntity<String> getFileRaw(@PathVariable String id,
+                                             @PathVariable int sequence,
+                                             @RequestHeader(name = PASSWORD_HEADER, required = false) String password) {
         var paste = getPaste.execute(new PasteId(id), passwordFrom(password));
+        var file = paste.findFile(sequence)
+                .orElseThrow(() -> new PasteNotFoundException("Paste '%s' has no file with sequence %d".formatted(id, sequence)));
         return ResponseEntity.ok()
                 .contentType(TEXT_PLAIN_UTF8)
-                .body(paste.getContent());
+                .body(file.content());
     }
 
     private static Optional<String> passwordFrom(String header) {

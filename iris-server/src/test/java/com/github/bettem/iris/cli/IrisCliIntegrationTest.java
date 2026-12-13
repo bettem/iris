@@ -173,6 +173,54 @@ class IrisCliIntegrationTest {
         }
 
         @Test
+        @DisplayName("repeated --file makes one file each, in order, titled with the file name")
+        void severalFiles(@TempDir Path dir) throws Exception {
+            var main = Files.writeString(dir.resolve("Main.java"), "class Main {}\n");
+            var pom = Files.writeString(dir.resolve("pom.xml"), "<project/>");
+
+            var run = iris("create", "-t", "Repro", "-l", "java", "-f", main.toString(), "--file", pom.toString());
+
+            assertThat(run.exitCode()).as(run.err()).isZero();
+            assertThat(run.out())
+                    .contains("    1 Main.java  http://localhost:" + port + "/api/pastes/")
+                    .contains("    2 pom.xml  ")
+                    .contains("/files/2/raw");
+            var id = run.out().lines().filter(l -> l.startsWith("  id:")).findFirst().orElseThrow().substring(11).strip();
+            assertThat(raw(id, "--sequence", "1")).isEqualTo("class Main {}\n");
+            assertThat(raw(id, "-n", "2")).isEqualTo("<project/>");
+            assertThat(iris("get", "--id", id).out())
+                    .contains("title:      Repro")
+                    .contains("files:      2")
+                    .contains("--- 1: Main.java (java)\nclass Main {}\n\n--- 2: pom.xml (java)\n<project/>\n");
+        }
+
+        @Test
+        @DisplayName("rejects more than 20 --file before sending anything")
+        void rejectsTooManyFiles(@TempDir Path dir) throws Exception {
+            var args = new ArrayList<>(List.of("create"));
+            for (int i = 0; i < 21; i++) {
+                args.add("-f");
+                args.add(Files.writeString(dir.resolve("f" + i + ".txt"), "x").toString());
+            }
+
+            var run = iris(args.toArray(String[]::new));
+
+            assertThat(run.exitCode()).isEqualTo(IrisCli.EXIT_USAGE);
+            assertThat(run.err()).contains("at most 20 files, got 21");
+        }
+
+        @Test
+        @DisplayName("rejects an empty --file")
+        void rejectsEmptyFile(@TempDir Path dir) throws Exception {
+            var empty = Files.writeString(dir.resolve("empty.txt"), "");
+
+            var run = iris("create", "--file", empty.toString());
+
+            assertThat(run.exitCode()).isEqualTo(IrisCli.EXIT_USAGE);
+            assertThat(run.err()).contains("empty.txt is empty");
+        }
+
+        @Test
         @DisplayName("rejects content given both as arguments and --file")
         void rejectsArgsAndFile(@TempDir Path dir) throws Exception {
             var file = Files.writeString(dir.resolve("a.txt"), "x");
@@ -218,7 +266,7 @@ class IrisCliIntegrationTest {
 
             assertThat(shown)
                     .contains("title:      My title")
-                    .contains("language:   java")
+                    .contains("--- 1 (java)")
                     .contains("visibility: UNLISTED")
                     .doesNotContain("expires:    never");
         }
@@ -297,7 +345,8 @@ class IrisCliIntegrationTest {
                     .contains("visibility: PUBLIC")
                     .contains("expires:    never")
                     .contains("id:         " + id)
-                    .endsWith("\nline 1\nline 2\n");
+                    .contains("files:      1")
+                    .endsWith("\n--- 1\nline 1\nline 2\n");
         }
 
         @Test
@@ -306,6 +355,35 @@ class IrisCliIntegrationTest {
             var id = iris("create", "-q", "no newline").id();
 
             assertThat(raw(id)).isEqualTo("no newline");
+        }
+
+        @Test
+        @DisplayName("--raw on a paste of several files needs --sequence")
+        void rawNeedsSequence(@TempDir Path dir) throws Exception {
+            var a = Files.writeString(dir.resolve("a.txt"), "a");
+            var b = Files.writeString(dir.resolve("b.txt"), "b");
+            var id = iris("create", "-q", "-f", a.toString(), "-f", b.toString()).id();
+
+            var run = iris("get", "--id", id, "--raw");
+
+            assertThat(run.exitCode()).isEqualTo(IrisCli.EXIT_USAGE);
+            assertThat(run.err()).contains("2 files").contains("--sequence (1, 2)");
+        }
+
+        @Test
+        @DisplayName("--raw --sequence of a file the paste does not have exits 3")
+        void rawUnknownSequence() {
+            var id = iris("create", "-q", "x").id();
+
+            var run = iris("get", "--id", id, "--raw", "--sequence", "9");
+
+            assertThat(run.exitCode()).isEqualTo(IrisCli.EXIT_NOT_FOUND);
+        }
+
+        @Test
+        @DisplayName("--sequence without --raw is a usage error")
+        void sequenceNeedsRaw() {
+            assertThat(iris("get", "--id", "x", "--sequence", "1").exitCode()).isEqualTo(IrisCli.EXIT_USAGE);
         }
 
         @Test

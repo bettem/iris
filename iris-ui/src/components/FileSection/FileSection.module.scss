@@ -1,0 +1,50 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.section {
+  @include surface;
+  overflow: hidden;
+  scroll-margin-top: space(4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(2) space(2) space(2) space(4);
+  background: color(bg);
+  border-bottom: 1px solid color(border);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2-5);
+  min-width: 0;
+}
+
+.title {
+  @include mono;
+  margin: 0;
+  font-size: font-size(md);
+  font-weight: weight(semibold);
+  word-break: break-all;
+}
+
+.lines {
+  font-size: font-size(xs);
+  color: color(muted);
+}
+
+.actions {
+  display: flex;
+  gap: space(2);
+}
+
+.raw {
+  padding: 0 space(3);
+  font-size: font-size(sm);
+}

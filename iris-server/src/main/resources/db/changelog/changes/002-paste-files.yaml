@@ -1,0 +1,68 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-create-paste-files
+      author: iris
+      changes:
+        - createTable:
+            tableName: paste_files
+            columns:
+              - column:
+                  name: paste_id
+                  type: varchar(36)
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_paste_files
+                    foreignKeyName: fk_paste_files_paste
+                    references: pastes(id)
+                    deleteCascade: true
+              - column:
+                  name: seq
+                  type: int
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_paste_files
+              - column:
+                  name: title
+                  type: varchar(255)
+              - column:
+                  name: language
+                  type: varchar(64)
+              - column:
+                  name: content
+                  type: clob
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 002-move-content-to-paste-files
+      author: iris
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO paste_files (paste_id, seq, title, language, content)
+              SELECT id, 0, NULL, language, content FROM pastes
+
+  # Liquibase's SQLite dropColumn rebuilds the table and breaks paste_files' foreign key.
+  - changeSet:
+      id: 002-drop-paste-content-sqlite
+      author: iris
+      dbms: sqlite
+      changes:
+        - sql:
+            sql: ALTER TABLE pastes DROP COLUMN content
+        - sql:
+            sql: ALTER TABLE pastes DROP COLUMN language
+
+  - changeSet:
+      id: 002-drop-paste-content
+      author: iris
+      dbms: '!sqlite'
+      changes:
+        - dropColumn:
+            tableName: pastes
+            columnName: content
+        - dropColumn:
+            tableName: pastes
+            columnName: language

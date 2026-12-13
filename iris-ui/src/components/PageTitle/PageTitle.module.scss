@@ -1,0 +1,14 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.wrap {
+  @include stack(1);
+}
+
+.title {
+  @include heading(6xl);
+}
+
+.description {
+  color: color(muted);
+}

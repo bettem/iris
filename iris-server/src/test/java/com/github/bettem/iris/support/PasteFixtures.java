@@ -3,6 +3,7 @@ package com.github.bettem.iris.support;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.id.PasteName;
 import com.github.bettem.iris.domain.model.Paste;
+import com.github.bettem.iris.domain.model.PasteFile;
 import com.github.bettem.iris.domain.type.PasteVisibility;
 import com.github.bettem.iris.domain.util.PasswordHash;
 import com.github.bettem.iris.domain.util.PasswordHasher;
@@ -10,6 +11,7 @@ import com.github.bettem.iris.domain.util.PasswordHasher;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /**
  * Shared test data: a fluent builder for {@link Paste} and a known password.
@@ -70,6 +72,7 @@ public final class PasteFixtures {
         private String title = "Hello";
         private String content = "System.out.println(\"hello\");";
         private String language = "java";
+        private List<PasteFile> files;
         private PasteVisibility visibility = PasteVisibility.PUBLIC;
         private PasswordHash passwordHash;
         private Instant createdAt = NOW.minus(Duration.ofHours(1));
@@ -81,6 +84,7 @@ public final class PasteFixtures {
         public Builder title(String title) { this.title = title; return this; }
         public Builder content(String content) { this.content = content; return this; }
         public Builder language(String language) { this.language = language; return this; }
+        public Builder files(PasteFile... files) { this.files = List.of(files); return this; }
         public Builder visibility(PasteVisibility visibility) { this.visibility = visibility; return this; }
         public Builder passwordHash(PasswordHash passwordHash) { this.passwordHash = passwordHash; return this; }
         public Builder createdAt(Instant createdAt) { this.createdAt = createdAt; return this; }
@@ -91,7 +95,8 @@ public final class PasteFixtures {
         public Builder expiredFor(Duration duration) { return expiresAt(NOW.minus(duration)); }
 
         public Paste build() {
-            return new Paste(id, name, title, content, language, visibility, passwordHash, createdAt, updatedAt, expiresAt);
+            var pasteFiles = files != null ? files : List.of(new PasteFile(0, null, language, content));
+            return new Paste(id, name, title, pasteFiles, visibility, passwordHash, createdAt, updatedAt, expiresAt);
         }
     }
 }

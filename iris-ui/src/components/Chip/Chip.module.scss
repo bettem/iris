@@ -1,0 +1,20 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.chip {
+  @include touch-target;
+  padding: 0 space(3-5);
+  border: 1px solid color(border);
+  border-radius: radius(pill);
+  background: color(surface);
+  color: color(text);
+  font: inherit;
+  font-weight: weight(medium);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: color(text);
+    background: color(text);
+    color: color(inverse);
+  }
+}

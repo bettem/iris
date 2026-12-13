@@ -1,0 +1,168 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+$columns: minmax(0, 2.8fr) minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr);
+$card-width: 640px;
+$narrow-width: 360px;
+
+.wrap {
+  @include stack(5);
+}
+
+.summary {
+  @include caption;
+}
+
+.frame {
+  @include surface;
+  container: paste-table / inline-size;
+  overflow: hidden;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: $columns;
+  grid-template-areas: 'paste languages size created expires';
+  column-gap: space(4);
+  padding: space(3) space(4);
+  border-bottom: 1px solid color(divider);
+}
+
+.head .row {
+  background: color(bg);
+  border-bottom-color: color(border);
+  font-size: font-size(xs);
+  font-weight: weight(semibold);
+  color: color(muted);
+}
+
+.body .row {
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: color(bg);
+  }
+}
+
+.paste {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  grid-area: paste;
+}
+
+.name {
+  @include mono;
+  font-size: font-size(sm);
+  font-weight: weight(semibold);
+  overflow-wrap: anywhere;
+}
+
+.files {
+  overflow-wrap: anywhere;
+}
+
+.untitled {
+  color: color(muted);
+}
+
+.languages {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: space(1);
+  grid-area: languages;
+}
+
+.size,
+.created,
+.expires {
+  color: color(muted);
+  white-space: nowrap;
+}
+
+.size {
+  grid-area: size;
+  text-align: right;
+}
+
+.created {
+  grid-area: created;
+}
+
+.expires {
+  grid-area: expires;
+}
+
+.expires.soon {
+  color: color(warn);
+}
+
+.cellLabel {
+  display: none;
+}
+
+@container paste-table (max-width: #{$card-width}) {
+  .head {
+    @include visually-hidden;
+  }
+
+  .row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'paste paste paste'
+      'languages languages languages'
+      'size created expires';
+    row-gap: space(2-5);
+    padding: space(4);
+  }
+
+  .size {
+    text-align: left;
+  }
+
+  .size,
+  .created,
+  .expires {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    white-space: normal;
+  }
+
+  .cellLabel {
+    display: block;
+    font-size: font-size(xs);
+    font-weight: weight(semibold);
+    color: color(faint);
+  }
+}
+
+@container paste-table (max-width: #{$narrow-width}) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'paste'
+      'languages'
+      'size'
+      'created'
+      'expires';
+    row-gap: space(2);
+  }
+
+  .size,
+  .created,
+  .expires {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: space(3);
+  }
+}

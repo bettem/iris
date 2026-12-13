@@ -1,0 +1,12 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.badge {
+  display: inline-block;
+  padding: 2px space(2);
+  border-radius: radius(pill);
+  background: color(divider);
+  color: color(text);
+  font-size: font-size(xs);
+  white-space: nowrap;
+}

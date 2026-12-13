@@ -1,0 +1,22 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.notice {
+  @include stack(1);
+  align-items: center;
+  padding: space(10) space(4);
+  text-align: center;
+}
+
+.title {
+  font-weight: weight(semibold);
+}
+
+.errorTitle {
+  font-weight: weight(semibold);
+  color: color(error);
+}
+
+.body {
+  color: color(muted);
+}

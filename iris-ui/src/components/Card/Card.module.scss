@@ -1,0 +1,19 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.card {
+  @include surface(lg);
+}
+
+.none {
+  padding: 0;
+  overflow: hidden;
+}
+
+.lg {
+  padding: space(8);
+
+  @media (max-width: 480px) {
+    padding: space(5);
+  }
+}

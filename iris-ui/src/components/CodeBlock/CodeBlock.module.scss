@@ -1,0 +1,95 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.scroller {
+  overflow-x: auto;
+}
+
+.lines {
+  @include mono;
+  min-width: max-content;
+  padding: space(3-5) 0;
+  font-size: font-size(sm);
+  line-height: 22px;
+  color: color(text);
+}
+
+.line {
+  display: flex;
+  min-height: 22px;
+}
+
+.number {
+  flex: none;
+  width: 52px;
+  margin-right: space(4);
+  padding-right: space(3-5);
+  border-right: 1px solid color(divider);
+  text-align: right;
+  color: color(faint);
+  user-select: none;
+}
+
+.code {
+  padding-right: space(6);
+  font: inherit;
+  white-space: pre;
+
+  :global {
+    .hljs-keyword,
+    .hljs-selector-tag,
+    .hljs-section,
+    .hljs-tag {
+      color: color(code-kw);
+    }
+
+    .hljs-section {
+      font-weight: weight(semibold);
+    }
+
+    .hljs-string,
+    .hljs-code,
+    .hljs-regexp,
+    .hljs-attr,
+    .hljs-symbol {
+      color: color(code-str);
+    }
+
+    .hljs-comment,
+    .hljs-quote {
+      color: color(faint);
+      font-style: italic;
+    }
+
+    .hljs-number,
+    .hljs-literal,
+    .hljs-built_in,
+    .hljs-type,
+    .hljs-variable.language_ {
+      color: color(accent);
+    }
+
+    .hljs-title.function_,
+    .hljs-title.class_,
+    .hljs-name,
+    .hljs-selector-class,
+    .hljs-selector-id {
+      color: color(code-fn);
+    }
+
+    .hljs-meta,
+    .hljs-bullet,
+    .hljs-attribute {
+      color: color(code-dec);
+    }
+
+    .hljs-bullet,
+    .hljs-strong {
+      font-weight: weight(semibold);
+    }
+
+    .hljs-emphasis {
+      font-style: italic;
+    }
+  }
+}

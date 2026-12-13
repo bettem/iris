@@ -1,0 +1,58 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.form {
+  @include stack(6);
+}
+
+.files {
+  @include stack(4);
+}
+
+.filesHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: space(3);
+}
+
+.heading {
+  @include heading(xl, normal);
+}
+
+.count {
+  @include caption;
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: space(6);
+}
+
+.setting {
+  flex: 1 1 320px;
+}
+
+.password {
+  max-width: 420px;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(4);
+  padding-top: space(6);
+  border-top: 1px solid color(border);
+}
+
+.hint {
+  @include caption;
+}
+
+.error {
+  font-size: font-size(sm);
+  color: color(error);
+}

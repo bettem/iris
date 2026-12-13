@@ -1,0 +1,10 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.select {
+  @include control;
+  width: 100%;
+  min-width: 0;
+  padding: 0 space(2-5);
+  cursor: pointer;
+}

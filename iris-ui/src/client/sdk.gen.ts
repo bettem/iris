@@ -12,9 +12,11 @@ import type {
   CreatePasteData,
   CreatePasteResponses,
   GetPasteData,
-  GetPasteRawData,
-  GetPasteRawResponses,
+  GetPasteFileRawData,
+  GetPasteFileRawResponses,
   GetPasteResponses,
+  ListPublicPastesData,
+  ListPublicPastesResponses,
 } from "./types.gen";
 
 export type Options<
@@ -34,6 +36,20 @@ export type Options<
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * List public pastes
+ *
+ * Public pastes that have not expired, newest first, without their content.
+ */
+export const listPublicPastes = <ThrowOnError extends boolean = false>(
+  options?: Options<ListPublicPastesData, ThrowOnError>,
+): RequestResult<ListPublicPastesResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListPublicPastesResponses,
+    unknown,
+    ThrowOnError
+  >({ url: "/api/pastes", ...options });
 
 /**
  * Create a new paste
@@ -66,14 +82,15 @@ export const getPaste = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Get a paste raw
+ * Get one file of a paste raw
  *
- * Get the raw contents of a paste.
+ * Get the raw content of the paste's file with this sequence.
  */
-export const getPasteRaw = <ThrowOnError extends boolean = false>(
-  options: Options<GetPasteRawData, ThrowOnError>,
-): RequestResult<GetPasteRawResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).get<GetPasteRawResponses, unknown, ThrowOnError>({
-    url: "/api/pastes/{id}/raw",
-    ...options,
-  });
+export const getPasteFileRaw = <ThrowOnError extends boolean = false>(
+  options: Options<GetPasteFileRawData, ThrowOnError>,
+): RequestResult<GetPasteFileRawResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetPasteFileRawResponses,
+    unknown,
+    ThrowOnError
+  >({ url: "/api/pastes/{id}/files/{sequence}/raw", ...options });

@@ -1,0 +1,83 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.card {
+  @include stack(6);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+}
+
+.check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: radius(pill);
+  background: color(success-bg);
+  color: color(success);
+}
+
+.title {
+  @include heading(4xl, snug);
+}
+
+.name {
+  @include stack(1);
+}
+
+.nameValue {
+  @include mono;
+  font-size: font-size(6xl);
+  font-weight: weight(semibold);
+  line-height: leading(snug);
+  word-break: break-all;
+}
+
+.caption {
+  @include caption;
+}
+
+.link {
+  @include stack(1-5);
+}
+
+.label {
+  font-weight: weight(semibold);
+}
+
+.linkRow {
+  display: flex;
+  gap: space(2);
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: space(4);
+  padding: space(4) 0;
+  border-block: 1px solid color(border);
+
+  @media (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.detail {
+  min-width: 0;
+}
+
+.detailValue {
+  font-weight: weight(medium);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(3);
+}

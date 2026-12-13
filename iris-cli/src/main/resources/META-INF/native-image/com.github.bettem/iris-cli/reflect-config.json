@@ -18,6 +18,12 @@
     "allDeclaredFields": true
   },
   {
+    "name": "com.github.bettem.iris.api.model.PasteFile",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
     "name": "com.github.bettem.iris.api.model.Problem",
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,

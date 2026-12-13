@@ -1,0 +1,75 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.button {
+  @include touch-target;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(2);
+  padding: 0 space(4);
+  border: 1px solid transparent;
+  border-radius: radius(sm);
+  font: inherit;
+  font-weight: weight(medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.primary {
+  padding: 0 space(5);
+  background: color(accent);
+  color: color(inverse);
+  font-weight: weight(semibold);
+
+  &:hover:not(:disabled) {
+    background: color(accent-hover);
+    color: color(inverse);
+  }
+}
+
+.secondary,
+.danger {
+  border-color: color(border);
+  background: color(surface);
+  color: color(text);
+
+  &:hover:not(:disabled) {
+    background: color(bg);
+    color: color(text);
+  }
+}
+
+.danger {
+  padding: 0 space(3);
+  color: color(warn);
+
+  &:hover:not(:disabled) {
+    color: color(warn);
+  }
+}
+
+.dashed {
+  min-height: 48px;
+  border: 1px dashed color(dashed);
+  border-radius: radius(md);
+  background: transparent;
+  color: color(accent);
+  font-weight: weight(semibold);
+
+  &:hover:not(:disabled) {
+    background: color(surface);
+  }
+}
+
+.fullWidth {
+  width: 100%;
+}

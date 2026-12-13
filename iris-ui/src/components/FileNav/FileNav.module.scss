@@ -1,0 +1,35 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.link {
+  @include touch-target;
+  @include surface(sm);
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  padding: 0 space(3-5);
+  color: color(text);
+  text-decoration: none;
+
+  &:hover {
+    color: color(text);
+    background: color(bg);
+  }
+}
+
+.title {
+  @include mono;
+  font-size: font-size(sm);
+  font-weight: weight(semibold);
+}
+
+.language {
+  font-size: font-size(xs);
+  color: color(muted);
+}

@@ -3,9 +3,11 @@ package com.github.bettem.iris.infra.mapper;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.id.PasteName;
 import com.github.bettem.iris.domain.model.Paste;
+import com.github.bettem.iris.domain.model.PasteFile;
 import com.github.bettem.iris.domain.type.PasteVisibility;
 import com.github.bettem.iris.domain.util.PasswordHash;
 import com.github.bettem.iris.infra.persistence.H2PasteEntity;
+import com.github.bettem.iris.infra.persistence.H2PasteFileEntity;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -18,8 +20,6 @@ public class H2PasteMapper implements PasteMapper<H2PasteEntity> {
                 paste.getId().value(),
                 paste.getName().value(),
                 paste.getTitle(),
-                paste.getContent(),
-                paste.getLanguage(),
                 paste.getVisibility().name(),
                 paste.getPasswordHash() == null
                         ? null
@@ -30,7 +30,10 @@ public class H2PasteMapper implements PasteMapper<H2PasteEntity> {
                         : paste.getUpdatedAt().toEpochMilli(),
                 paste.getExpiresAt() == null
                         ? null
-                        : paste.getExpiresAt().toEpochMilli()
+                        : paste.getExpiresAt().toEpochMilli(),
+                paste.getFiles().stream()
+                        .map(file -> new H2PasteFileEntity(file.sequence(), file.title(), file.language(), file.content()))
+                        .toList()
         );
     }
 
@@ -39,8 +42,9 @@ public class H2PasteMapper implements PasteMapper<H2PasteEntity> {
                 new PasteId(entity.id()),
                 new PasteName(entity.name()),
                 entity.title(),
-                entity.content(),
-                entity.language(),
+                entity.files().stream()
+                        .map(file -> new PasteFile(file.seq(), file.title(), file.language(), file.content()))
+                        .toList(),
                 PasteVisibility.valueOf(entity.visibility()),
                 entity.passwordHash() == null
                         ? null

@@ -1,0 +1,29 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.textarea {
+  @include mono;
+  display: block;
+  width: 100%;
+  height: 240px;
+  margin: 0;
+  padding: space(3) space(4);
+  border: 0;
+  background: color(surface);
+  font-size: font-size(sm);
+  line-height: leading(code);
+  color: inherit;
+  resize: vertical;
+
+  &::placeholder {
+    color: color(faint);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &[aria-invalid='true'] {
+    box-shadow: inset 0 0 0 1px color(error);
+  }
+}

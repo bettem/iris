@@ -1,0 +1,52 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.editor {
+  @include surface;
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: space(3);
+  padding: space(3) space(4);
+  background: color(bg);
+  border-bottom: 1px solid color(border);
+}
+
+.number {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: space(2);
+  border-radius: radius(pill);
+  background: color(text);
+  color: color(inverse);
+  font-size: font-size(xs);
+  font-weight: weight(semibold);
+}
+
+.title {
+  flex: 1 1 260px;
+}
+
+.language {
+  flex: 0 1 220px;
+}
+
+.remove {
+  align-self: flex-end;
+}
+
+.error {
+  margin: 0;
+  padding: space(2) space(4);
+  border-top: 1px solid color(divider);
+  font-size: font-size(sm);
+  color: color(error);
+}

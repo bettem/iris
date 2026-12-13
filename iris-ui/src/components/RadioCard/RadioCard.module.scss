@@ -1,0 +1,45 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.card {
+  @include surface;
+  display: flex;
+  align-items: flex-start;
+  gap: space(3);
+  padding: space(3) space(4);
+  cursor: pointer;
+
+  &:has(.radio:checked) {
+    border-color: color(accent);
+    background: color(selected);
+  }
+
+  &:focus-within {
+    @include focus-ring;
+  }
+}
+
+.radio {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: color(accent);
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  font-weight: weight(semibold);
+}
+
+.description {
+  @include caption;
+}

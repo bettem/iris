@@ -1,0 +1,17 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $control-height;
+  height: $control-height;
+  margin-left: space(1);
+  padding: 0;
+  border: 1px solid color(border);
+  border-radius: radius(sm);
+  background: color(surface);
+  color: color(text);
+  cursor: pointer;
+}

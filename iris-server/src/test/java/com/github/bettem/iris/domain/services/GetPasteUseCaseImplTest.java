@@ -65,7 +65,7 @@ class GetPasteUseCaseImplTest {
             var paste = aPublicPaste().content(content).build();
             repository.with(paste);
 
-            assertThat(useCase.execute(paste.getId(), Optional.empty()).getContent()).isEqualTo(content);
+            assertThat(useCase.execute(paste.getId(), Optional.empty()).getFiles().getFirst().content()).isEqualTo(content);
         }
 
         @Test

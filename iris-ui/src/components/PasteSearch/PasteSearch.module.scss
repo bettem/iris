@@ -1,0 +1,25 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.search {
+  position: relative;
+  max-width: 480px;
+}
+
+.icon {
+  position: absolute;
+  top: 13px;
+  left: space(3-5);
+  color: color(muted);
+  pointer-events: none;
+}
+
+.input {
+  padding-left: 42px;
+}
+
+.error {
+  margin-top: space(1-5);
+  font-size: font-size(sm);
+  color: color(error);
+}

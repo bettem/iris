@@ -1,0 +1,19 @@
+@use 'sass:map';
+@use 'tokens';
+
+@mixin theme-properties($name) {
+  @each $token, $value in map.get(tokens.$themes, $name) {
+    --color-#{$token}: #{$value};
+  }
+}
+
+:root,
+:root[data-theme='light'] {
+  @include theme-properties(light);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  @include theme-properties(dark);
+  color-scheme: dark;
+}

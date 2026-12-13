@@ -68,9 +68,8 @@ public class IrisClient {
         return new Result<>(parse(body, PasteResponse.class), body);
     }
 
-    /** The paste's content exactly as stored. */
-    public String raw(String id, Optional<String> password) {
-        return send(withPassword(HttpRequest.newBuilder(rawUrl(id)), password)
+    public String raw(String id, int sequence, Optional<String> password) {
+        return send(withPassword(HttpRequest.newBuilder(rawUrl(id, sequence)), password)
                 .header("Accept", "text/plain")
                 .build());
     }
@@ -79,8 +78,8 @@ public class IrisClient {
         return pastes("/" + encodePathSegment(id));
     }
 
-    public URI rawUrl(String id) {
-        return pastes("/" + encodePathSegment(id) + "/raw");
+    public URI rawUrl(String id, int sequence) {
+        return pastes("/" + encodePathSegment(id) + "/files/" + sequence + "/raw");
     }
 
     public URI server() {

@@ -7,44 +7,23 @@ import {
 } from "@tanstack/react-query";
 
 import { client } from "../client.gen";
-import { createPaste, getPaste, getPasteRaw, type Options } from "../sdk.gen";
+import {
+  createPaste,
+  getPaste,
+  getPasteFileRaw,
+  listPublicPastes,
+  type Options,
+} from "../sdk.gen";
 import type {
   CreatePasteData,
   CreatePasteResponse2,
   GetPasteData,
-  GetPasteRawData,
-  GetPasteRawResponse,
+  GetPasteFileRawData,
+  GetPasteFileRawResponse,
   GetPasteResponse,
+  ListPublicPastesData,
+  ListPublicPastesResponse,
 } from "../types.gen";
-
-/**
- * Create a new paste
- *
- * Creates a paste with the provided properties
- */
-export const createPasteMutation = (
-  options?: Partial<Options<CreatePasteData>>,
-): UseMutationOptions<
-  CreatePasteResponse2,
-  DefaultError,
-  Options<CreatePasteData>
-> => {
-  const mutationOptions: UseMutationOptions<
-    CreatePasteResponse2,
-    DefaultError,
-    Options<CreatePasteData>
-  > = {
-    mutationFn: async (fnOptions) => {
-      const { data } = await createPaste({
-        ...options,
-        ...fnOptions,
-        throwOnError: true,
-      });
-      return data;
-    },
-  };
-  return mutationOptions;
-};
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, "baseUrl" | "body" | "headers" | "path" | "query"> & {
@@ -86,6 +65,65 @@ const createQueryKey = <TOptions extends Options>(
   return [params];
 };
 
+export const listPublicPastesQueryKey = (
+  options?: Options<ListPublicPastesData>,
+) => createQueryKey("listPublicPastes", options);
+
+/**
+ * List public pastes
+ *
+ * Public pastes that have not expired, newest first, without their content.
+ */
+export const listPublicPastesOptions = (
+  options?: Options<ListPublicPastesData>,
+) =>
+  queryOptions<
+    ListPublicPastesResponse,
+    DefaultError,
+    ListPublicPastesResponse,
+    ReturnType<typeof listPublicPastesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listPublicPastes({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listPublicPastesQueryKey(options),
+  });
+
+/**
+ * Create a new paste
+ *
+ * Creates a paste with the provided properties
+ */
+export const createPasteMutation = (
+  options?: Partial<Options<CreatePasteData>>,
+): UseMutationOptions<
+  CreatePasteResponse2,
+  DefaultError,
+  Options<CreatePasteData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreatePasteResponse2,
+    DefaultError,
+    Options<CreatePasteData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await createPaste({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
 export const getPasteQueryKey = (options: Options<GetPasteData>) =>
   createQueryKey("getPaste", options);
 
@@ -113,23 +151,24 @@ export const getPasteOptions = (options: Options<GetPasteData>) =>
     queryKey: getPasteQueryKey(options),
   });
 
-export const getPasteRawQueryKey = (options: Options<GetPasteRawData>) =>
-  createQueryKey("getPasteRaw", options);
+export const getPasteFileRawQueryKey = (
+  options: Options<GetPasteFileRawData>,
+) => createQueryKey("getPasteFileRaw", options);
 
 /**
- * Get a paste raw
+ * Get one file of a paste raw
  *
- * Get the raw contents of a paste.
+ * Get the raw content of the paste's file with this sequence.
  */
-export const getPasteRawOptions = (options: Options<GetPasteRawData>) =>
+export const getPasteFileRawOptions = (options: Options<GetPasteFileRawData>) =>
   queryOptions<
-    GetPasteRawResponse,
+    GetPasteFileRawResponse,
     DefaultError,
-    GetPasteRawResponse,
-    ReturnType<typeof getPasteRawQueryKey>
+    GetPasteFileRawResponse,
+    ReturnType<typeof getPasteFileRawQueryKey>
   >({
     queryFn: async ({ queryKey, signal }) => {
-      const { data } = await getPasteRaw({
+      const { data } = await getPasteFileRaw({
         ...options,
         ...queryKey[0],
         signal,
@@ -137,5 +176,5 @@ export const getPasteRawOptions = (options: Options<GetPasteRawData>) =>
       });
       return data;
     },
-    queryKey: getPasteRawQueryKey(options),
+    queryKey: getPasteFileRawQueryKey(options),
   });

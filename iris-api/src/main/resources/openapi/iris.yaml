@@ -2,14 +2,49 @@ openapi: 3.0.3
 info:
   title: Iris
   description: |
-    A paste bin. Pastes are public, unlisted, or private behind a password.
+    A paste bin. A paste holds one or more files, ordered by their sequence; each file has its own
+    optional title and language. Visibility, password and expiry are set on the paste and apply to all of its files.
+    Pastes are public, unlisted, or private behind a password.
     The password for a private paste is sent in the `X-Paste-Password` header.
-  version: 1.0.0
+  version: 2.0.0
 tags:
   - name: paste
 
 paths:
   /api/pastes:
+    get:
+      tags: [paste]
+      operationId: ListPublicPastes
+      summary: List public pastes
+      description: Public pastes that have not expired, newest first, without their content.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Only pastes whose name, or one of whose file titles or languages, contains this text (case ignored).
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: The pastes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PasteSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
     post:
       tags: [paste]
       operationId: CreatePaste
@@ -55,18 +90,19 @@ paths:
         '410':
           $ref: '#/components/responses/Expired'
 
-  /api/pastes/{id}/raw:
+  /api/pastes/{id}/files/{sequence}/raw:
     get:
       tags: [paste]
-      operationId: GetPasteRaw
-      summary: Get a paste raw
-      description: The paste's content alone, as UTF-8 text.
+      operationId: GetPasteFileRaw
+      summary: Get one file of a paste raw
+      description: The content of the paste's file with this sequence, alone, as UTF-8 text.
       parameters:
         - $ref: '#/components/parameters/PasteId'
+        - $ref: '#/components/parameters/FileSequence'
         - $ref: '#/components/parameters/PastePassword'
       responses:
         '200':
-          description: The paste's content
+          description: The file's content
           content:
             text/plain:
               schema:
@@ -88,6 +124,14 @@ components:
       required: true
       schema:
         type: string
+    FileSequence:
+      name: sequence
+      in: path
+      required: true
+      description: Sequence of the file within the paste.
+      schema:
+        type: integer
+        format: int32
     PastePassword:
       name: X-Paste-Password
       in: header
@@ -116,7 +160,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     NotFound:
-      description: No paste has that ID
+      description: No paste has that ID (or, for a file, the paste has no file with that sequence)
       content:
         application/problem+json:
           schema:
@@ -137,17 +181,39 @@ components:
         PRIVATE: needs the paste's password.
       enum: [PUBLIC, UNLISTED, PRIVATE]
 
+    PasteFile:
+      type: object
+      description: One file of a paste.
+      required: [sequence, content]
+      properties:
+        sequence:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Position of the file in the paste. Files are ordered by it; unique within a paste.
+        title:
+          type: string
+          description: Optional title of the file, e.g. a file name.
+        language:
+          type: string
+          description: Optional language for syntax highlighting, e.g. java
+        content:
+          type: string
+
     CreatePasteRequest:
       type: object
-      required: [content, visibility]
+      required: [files, visibility]
       properties:
         title:
           type: string
-        content:
-          type: string
-        language:
-          type: string
-          description: Language for syntax highlighting, e.g. java
+          description: Optional title of the paste as a whole.
+        files:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: The paste's files, from 1 to 20. Sequences must be unique; the order in this list does not matter.
+          items:
+            $ref: '#/components/schemas/PasteFile'
         visibility:
           $ref: '#/components/schemas/PasteVisibility'
         password:
@@ -181,7 +247,7 @@ components:
 
     PasteResponse:
       type: object
-      required: [id, name, content, visibility, createdAt, updatedAt]
+      required: [id, name, files, visibility, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -189,16 +255,59 @@ components:
           type: string
         title:
           type: string
-        content:
-          type: string
-        language:
-          type: string
+        files:
+          type: array
+          description: The paste's files, in sequence order.
+          items:
+            $ref: '#/components/schemas/PasteFile'
         visibility:
           $ref: '#/components/schemas/PasteVisibility'
         createdAt:
           type: string
           format: date-time
         updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+
+    PasteFileSummary:
+      type: object
+      required: [sequence, size]
+      properties:
+        sequence:
+          type: integer
+          format: int32
+        title:
+          type: string
+        language:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: Size of the content in bytes (UTF-8).
+
+    PasteSummary:
+      type: object
+      required: [id, name, files, size, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        title:
+          type: string
+        files:
+          type: array
+          description: In sequence order.
+          items:
+            $ref: '#/components/schemas/PasteFileSummary'
+        size:
+          type: integer
+          format: int64
+          description: Total size of the files in bytes (UTF-8).
+        createdAt:
           type: string
           format: date-time
         expiresAt:

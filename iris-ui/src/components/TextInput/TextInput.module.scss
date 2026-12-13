@@ -1,0 +1,17 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.input {
+  @include control;
+  width: 100%;
+  min-width: 0;
+
+  &[readonly] {
+    background: color(bg);
+  }
+}
+
+.mono {
+  @include mono;
+  font-size: font-size(sm);
+}

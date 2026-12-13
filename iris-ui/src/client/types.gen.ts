@@ -6,11 +6,17 @@ export type ClientOptions = {
 
 export type CreatePasteRequest = {
   title?: string | null;
-  content: string;
-  language?: string | null;
+  files: Array<PasteFile>;
   visibility: "PUBLIC" | "UNLISTED" | "PRIVATE";
   password?: string | null;
   expirationMinutes?: number | null;
+};
+
+export type PasteFile = {
+  sequence: number;
+  title?: string | null;
+  language?: string | null;
+  content: string;
 };
 
 export type CreatePasteResponse = {
@@ -22,17 +28,53 @@ export type CreatePasteResponse = {
   expiresAt?: string | null;
 };
 
+export type PasteFileSummary = {
+  sequence: number;
+  title?: string | null;
+  language?: string | null;
+  size: number;
+};
+
+export type PasteSummary = {
+  id: string;
+  name: string;
+  title?: string | null;
+  files: Array<PasteFileSummary>;
+  size: number;
+  createdAt: string;
+  expiresAt?: string | null;
+};
+
 export type PasteResponse = {
   id: string;
   name: string;
   title?: string | null;
-  content: string;
-  language?: string | null;
+  files: Array<PasteFile>;
   visibility: "PUBLIC" | "UNLISTED" | "PRIVATE";
   createdAt: string;
   updatedAt: string;
   expiresAt?: string | null;
 };
+
+export type ListPublicPastesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string;
+    limit?: number;
+  };
+  url: "/api/pastes";
+};
+
+export type ListPublicPastesResponses = {
+  /**
+   * OK
+   */
+  200: Array<PasteSummary>;
+};
+
+export type ListPublicPastesResponse =
+  ListPublicPastesResponses[keyof ListPublicPastesResponses];
 
 export type CreatePasteData = {
   body: CreatePasteRequest;
@@ -72,24 +114,25 @@ export type GetPasteResponses = {
 
 export type GetPasteResponse = GetPasteResponses[keyof GetPasteResponses];
 
-export type GetPasteRawData = {
+export type GetPasteFileRawData = {
   body?: never;
   headers?: {
     "X-Paste-Password"?: string;
   };
   path: {
     id: string;
+    sequence: number;
   };
   query?: never;
-  url: "/api/pastes/{id}/raw";
+  url: "/api/pastes/{id}/files/{sequence}/raw";
 };
 
-export type GetPasteRawResponses = {
+export type GetPasteFileRawResponses = {
   /**
    * OK
    */
   200: string;
 };
 
-export type GetPasteRawResponse =
-  GetPasteRawResponses[keyof GetPasteRawResponses];
+export type GetPasteFileRawResponse =
+  GetPasteFileRawResponses[keyof GetPasteFileRawResponses];

@@ -1,0 +1,41 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.picker {
+  @include stack(2);
+  min-width: 0;
+}
+
+.label {
+  margin-bottom: space(1-5);
+  font-weight: weight(semibold);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.input {
+  width: 120px;
+}
+
+.unit {
+  color: color(muted);
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.note {
+  @include caption;
+}
+
+.error {
+  font-size: font-size(sm);
+  color: color(error);
+}

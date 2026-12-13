@@ -1,0 +1,53 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.form {
+  @include stack(5);
+}
+
+.lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: radius(md);
+  background: color(divider);
+  color: color(text);
+}
+
+.intro {
+  @include stack(1);
+}
+
+.title {
+  @include heading(3xl, snug);
+}
+
+.lead {
+  color: color(muted);
+}
+
+.field {
+  @include stack(1-5);
+}
+
+.label {
+  font-weight: weight(semibold);
+}
+
+.row {
+  display: flex;
+  gap: space(2);
+}
+
+.toggle {
+  flex: none;
+  min-width: 72px;
+  padding: 0 space(3);
+}
+
+.error {
+  font-size: font-size(sm);
+  color: color(error);
+}

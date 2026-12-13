@@ -3,9 +3,16 @@ package com.github.bettem.iris.support;
 import com.github.bettem.iris.domain.id.PasteId;
 import com.github.bettem.iris.domain.id.PasteName;
 import com.github.bettem.iris.domain.model.Paste;
+import com.github.bettem.iris.domain.model.PasteFileSummary;
+import com.github.bettem.iris.domain.model.PasteSummary;
+import com.github.bettem.iris.domain.type.PasteVisibility;
 import com.github.bettem.iris.domain.repository.PasteRepository;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +51,28 @@ public class InMemoryPasteRepository implements PasteRepository {
     public void save(Paste paste) {
         saved.add(paste);
         store.put(paste.getId(), paste);
+    }
+
+    @Override
+    public List<PasteSummary> findPublic(String query, Instant now, int limit) {
+        var q = query == null ? null : query.toLowerCase(Locale.ROOT);
+        return store.values().stream()
+                .filter(p -> p.getVisibility() == PasteVisibility.PUBLIC && !p.isExpired(now))
+                .filter(p -> q == null || contains(nameOf(p), q) || p.getFiles().stream()
+                        .anyMatch(f -> contains(f.title(), q) || contains(f.language(), q)))
+                .sorted(Comparator.comparing(Paste::getCreatedAt).reversed())
+                .limit(limit)
+                .map(p -> new PasteSummary(p.getId(), p.getName(), p.getTitle(),
+                        p.getFiles().stream()
+                                .map(f -> new PasteFileSummary(f.sequence(), f.title(), f.language(),
+                                        f.content().getBytes(StandardCharsets.UTF_8).length))
+                                .toList(),
+                        p.getCreatedAt(), p.getExpiresAt()))
+                .toList();
+    }
+
+    private static boolean contains(String text, String query) {
+        return text != null && text.toLowerCase(Locale.ROOT).contains(query);
     }
 
     @Override

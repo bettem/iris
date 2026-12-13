@@ -1,6 +1,7 @@
 package com.github.bettem.iris.cli;
 
 import com.github.bettem.iris.api.model.CreatePasteRequest;
+import com.github.bettem.iris.api.model.PasteFile;
 import com.github.bettem.iris.api.model.PasteVisibility;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -16,6 +17,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 
@@ -30,6 +32,9 @@ import java.util.concurrent.Callable;
                         + "like an option.",
                 "With no CONTENT, or CONTENT of '-', the content is read from stdin.",
                 "",
+                "Repeat --file to make a paste of several files, in the order given. Each file is titled with its "
+                        + "file name.",
+                "",
         },
         footerHeading = "%nExamples:%n",
         footer = {
@@ -37,9 +42,12 @@ import java.util.concurrent.Callable;
                 "  iris create --title \"Notes\" --language markdown $'# Notes\\n- one\\n- two'",
                 "  git diff | iris create --language diff --expires 1d",
                 "  iris create --file build.log --quiet",
+                "  iris create --title \"Repro\" -f Main.java -f pom.xml",
                 "  iris create -p --title secret < secrets.txt",
         })
 public class CreateCommand implements Callable<Integer> {
+
+    static final int MAX_FILES = 20;
 
     @ParentCommand
     IrisCli parent;
@@ -50,7 +58,8 @@ public class CreateCommand implements Callable<Integer> {
     @Option(names = {"-t", "--title"}, paramLabel = "TITLE", description = "Title of the paste.")
     String title;
 
-    @Option(names = {"-l", "--language"}, paramLabel = "LANGUAGE", description = "Language for syntax highlighting, e.g. java, python, markdown.")
+    @Option(names = {"-l", "--language"}, paramLabel = "LANGUAGE",
+            description = "Language for syntax highlighting, e.g. java, python, markdown. Applies to every file.")
     String language;
 
     @Option(names = "--visibility",
@@ -67,8 +76,9 @@ public class CreateCommand implements Callable<Integer> {
             description = "Delete the paste after this long: minutes (90) or 30m, 2h, 7d, 1w. Default: never.")
     Integer expiresInMinutes;
 
-    @Option(names = {"-f", "--file"}, paramLabel = "PATH", description = "Read the content from a file instead.")
-    Path file;
+    @Option(names = {"-f", "--file"}, paramLabel = "PATH",
+            description = "Read the content from a file instead. Repeat for a paste of several files (at most " + MAX_FILES + ").")
+    List<Path> files;
 
     @Option(names = {"-q", "--quiet"}, description = "Print only the new paste's id.")
     boolean quiet;
@@ -87,11 +97,10 @@ public class CreateCommand implements Callable<Integer> {
         var pass = password.resolve(spec, parent.terminal());
         var request = new CreatePasteRequest();
         request.setTitle(title);
-        request.setLanguage(language);
+        request.setFiles(readFiles());
         request.setVisibility(resolveVisibility(pass.isPresent()));
         request.setPassword(pass.orElse(null));
         request.setExpirationMinutes(expiresInMinutes);
-        request.setContent(readContent());
 
         var client = parent.client();
         var result = client.create(request);
@@ -105,7 +114,16 @@ public class CreateCommand implements Callable<Integer> {
             out.printf("Created %s (%s)%n", created.getName(), request.getVisibility());
             out.printf("  id:      %s%n", created.getId());
             out.printf("  url:     %s%n", client.pasteUrl(created.getId()));
-            out.printf("  raw:     %s%n", client.rawUrl(created.getId()));
+            var pasteFiles = request.getFiles();
+            if (pasteFiles.size() == 1) {
+                out.printf("  raw:     %s%n", client.rawUrl(created.getId(), pasteFiles.getFirst().getSequence()));
+            } else {
+                out.printf("  files:%n");
+                for (var file : pasteFiles) {
+                    out.printf("    %d %s  %s%n", file.getSequence(), file.getTitle(),
+                            client.rawUrl(created.getId(), file.getSequence()));
+                }
+            }
             if (created.getExpiresAt() != null) {
                 out.printf("  expires: %s%n", Format.dateTime(created.getExpiresAt()));
             }
@@ -127,14 +145,28 @@ public class CreateCommand implements Callable<Integer> {
         return visibility;
     }
 
-    private String readContent() {
-        String text;
-        if (file != null) {
+    private List<PasteFile> readFiles() {
+        if (files != null && !files.isEmpty()) {
             if (content != null && !content.isEmpty()) {
                 throw new ParameterException(spec.commandLine(), "Give the content either as CONTENT or with --file, not both");
             }
-            text = readFile(file);
-        } else if (content == null || content.isEmpty() || content.equals(List.of("-"))) {
+            if (files.size() > MAX_FILES) {
+                throw new ParameterException(spec.commandLine(),
+                        "A paste can have at most %d files, got %d".formatted(MAX_FILES, files.size()));
+            }
+            var result = new ArrayList<PasteFile>();
+            for (Path path : files) {
+                var text = readFile(path);
+                if (text.isEmpty()) {
+                    throw new ParameterException(spec.commandLine(), "%s is empty".formatted(path));
+                }
+                var name = path.getFileName();
+                result.add(pasteFile(result.size() + 1, name == null ? path.toString() : name.toString(), text));
+            }
+            return result;
+        }
+        String text;
+        if (content == null || content.isEmpty() || content.equals(List.of("-"))) {
             text = readStdin();
         } else {
             text = String.join(" ", content);
@@ -142,7 +174,16 @@ public class CreateCommand implements Callable<Integer> {
         if (text.isEmpty()) {
             throw new ParameterException(spec.commandLine(), "The paste content is empty");
         }
-        return text;
+        return List.of(pasteFile(1, null, text));
+    }
+
+    private PasteFile pasteFile(int sequence, String fileTitle, String text) {
+        var file = new PasteFile();
+        file.setSequence(sequence);
+        file.setTitle(fileTitle);
+        file.setLanguage(language);
+        file.setContent(text);
+        return file;
     }
 
     private String readFile(Path path) {

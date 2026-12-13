@@ -1,0 +1,25 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
+.wide {
+  @include container(wide);
+  gap: space(6);
+  padding-block: space(10) space(16);
+}
+
+.narrow {
+  @include container(narrow);
+  gap: space(6);
+  padding-block: space(14) space(16);
+}
+
+.tight {
+  @include container(tight);
+  gap: space(5);
+  padding-block: space(18) space(16);
+}

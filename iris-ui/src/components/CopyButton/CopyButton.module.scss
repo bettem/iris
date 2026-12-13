@@ -1,0 +1,14 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.wide {
+  flex: none;
+  min-width: 96px;
+}
+
+.compact {
+  flex: none;
+  min-width: 92px;
+  padding: 0 space(3);
+  font-size: font-size(sm);
+}
