@@ -48,7 +48,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
 
       - name: Lint
         run: helm lint --strict "$CHART_DIR"
