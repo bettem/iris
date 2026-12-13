@@ -139,6 +139,25 @@ metrics:
     # -- Job label for the scraped series. Empty lets the operator choose (namespace/name).
     jobLabel: ""
 
+# OpenTelemetry (OTLP/HTTP) export of metrics and traces to a collector. Independent of the
+# Prometheus PodMonitor above.
+otlp:
+  # -- Push metrics and traces to an OTLP collector.
+  enabled: false
+  # -- Collector's OTLP/HTTP base URL; /v1/metrics and /v1/traces are appended. Required when enabled.
+  endpoint: ""
+  #  endpoint: http://otel-collector.observability:4318
+  metrics:
+    # -- Export metrics over OTLP (when otlp.enabled).
+    enabled: true
+    # -- How often metrics are pushed.
+    step: 1m
+  tracing:
+    # -- Export traces over OTLP (when otlp.enabled).
+    enabled: true
+    # -- Fraction of requests traced, 0.0 to 1.0.
+    samplingProbability: 1.0
+
 # Spring Boot Actuator (health, info, metrics). It runs on its own port, kept off the Service
 # and Ingress: only probes and Prometheus reach it.
 management:
@@ -157,10 +176,10 @@ logging:
 javaOpts: "-XX:MaxRAMPercentage=75"
 
 # -- Extra environment variables for the server container. Any Spring property can be set this
-# way, e.g. MANAGEMENT_TRACING_SAMPLING_PROBABILITY or MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT.
+# way, e.g. MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_HEADERS_AUTHORIZATION for a collector that needs auth.
 extraEnv: []
-#  - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
-#    value: "0.1"
+#  - name: LOGGING_PATTERN_LEVEL
+#    value: "%5p"
 #  - name: SOME_SECRET
 #    valueFrom:
 #      secretKeyRef:

@@ -75,6 +75,24 @@
         "podMonitor": { "type": "object" }
       }
     },
+    "otlp": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "endpoint": { "type": "string", "pattern": "^$|^https?://" },
+        "metrics": {
+          "type": "object",
+          "properties": { "enabled": { "type": "boolean" }, "step": { "type": "string" } }
+        },
+        "tracing": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "samplingProbability": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    },
     "management": {
       "type": "object",
       "properties": { "port": { "type": "integer", "minimum": 1, "maximum": 65535, "not": { "const": 8080 } } }

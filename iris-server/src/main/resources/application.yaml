@@ -42,7 +42,20 @@ management:
         include: health,info,metrics,prometheus
   tracing:
     sampling:
-      probability: 1.0
+      probability: ${IRIS_TRACING_SAMPLING_PROBABILITY:1.0}
+    export:
+      otlp:
+        enabled: ${IRIS_OTLP_TRACING_ENABLED:${IRIS_OTLP_ENABLED:false}}
+  otlp:
+    metrics:
+      export:
+        enabled: ${IRIS_OTLP_METRICS_ENABLED:${IRIS_OTLP_ENABLED:false}}
+        url: ${IRIS_OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${IRIS_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
 logging:
   include-application-name: false
   pattern:

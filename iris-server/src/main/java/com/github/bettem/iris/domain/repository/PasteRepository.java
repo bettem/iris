@@ -16,10 +16,6 @@ public interface PasteRepository {
 
     void save(Paste paste);
 
-    /**
-     * Public pastes not expired at {@code now}, newest first. A non-blank {@code query} keeps only those whose
-     * name, file title or file language contains it, ignoring case.
-     */
     List<PasteSummary> findPublic(String query, Instant now, int limit);
 
     int count();

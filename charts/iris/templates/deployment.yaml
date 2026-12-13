@@ -130,6 +130,20 @@ spec:
               value: {{ ternary "health,info,metrics,prometheus" "health,info" .Values.metrics.enabled | quote }}
             - name: MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED
               value: {{ .Values.metrics.enabled | quote }}
+            # OpenTelemetry export
+            {{- $otlp := .Values.otlp }}
+            - name: IRIS_OTLP_METRICS_ENABLED
+              value: {{ and $otlp.enabled $otlp.metrics.enabled | quote }}
+            - name: IRIS_OTLP_TRACING_ENABLED
+              value: {{ and $otlp.enabled $otlp.tracing.enabled | quote }}
+            {{- if $otlp.enabled }}
+            - name: IRIS_OTLP_ENDPOINT
+              value: {{ required "otlp.endpoint is required when otlp.enabled is true" $otlp.endpoint | trimSuffix "/" | quote }}
+            - name: MANAGEMENT_OTLP_METRICS_EXPORT_STEP
+              value: {{ $otlp.metrics.step | quote }}
+            {{- end }}
+            - name: IRIS_TRACING_SAMPLING_PROBABILITY
+              value: {{ $otlp.tracing.samplingProbability | quote }}
             # Logging and JVM
             - name: LOGGING_LEVEL_ROOT
               value: {{ .Values.logging.level | quote }}

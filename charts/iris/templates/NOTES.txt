@@ -15,6 +15,7 @@ Replicas: autoscaled between {{ .Values.autoscaling.minReplicas }} and {{ .Value
 Replicas: {{ .Values.replicaCount }}
 {{- end }}
 Metrics: {{ if .Values.metrics.enabled }}enabled, scraped by PodMonitor {{ include "iris.fullname" . }} from :{{ .Values.management.port }}/actuator/prometheus{{ else }}disabled{{ end }}
+OpenTelemetry: {{ if .Values.otlp.enabled }}exporting{{ if .Values.otlp.metrics.enabled }} metrics{{ end }}{{ if .Values.otlp.tracing.enabled }} traces{{ end }} to {{ .Values.otlp.endpoint }}{{ else }}disabled{{ end }}
 
 Open the app:
 {{- if .Values.ingress.enabled }}
